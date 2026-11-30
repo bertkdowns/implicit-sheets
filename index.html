@@ -1165,7 +1165,8 @@ function baseViews(k) {
   } else if (n.kind === 'formula') {
     const mv = M.matchE[e];
     if (active === e) V.formula.html = esc(c.formula);
-    else if (mv >= 0) { V.formula.cls.push('ghost'); V.formula.html = `<span class="tag">→${esc(disp(M.freeVars[mv]))}</span>${esc(c.formula)}`; V.formula.title = `This formula now determines ${disp(M.freeVars[mv])}`; }
+    // the formula still belongs to this cell, but it is shown only where it is in use
+    else if (mv >= 0) { const t = disp(M.freeVars[mv]); V.formula.html = `<span class="tag">→ ${esc(t)}</span>`; V.formula.title = `This cell's formula (${c.formula}) now determines ${t}. Clear the value to bring it back.`; }
     else { V.formula.cls.push('ghost', 'over'); V.formula.html = `<span class="tag x">✗</span>${esc(c.formula)}`; V.value.cls.push('over'); V.formula.title = 'No unknown left for this equation (over-specified)'; }
   } else if (!c.fixed && active == null) {
     V.formula.cls.push('under'); V.formula.html = '<span class="hint">needs an equation, or fix it</span>';
@@ -1378,7 +1379,7 @@ function renderSide() {
   h += `<h2>Legend</h2><div class="legend">
     <span class="sw" style="color:var(--fixed);font-weight:700;text-align:right;padding-right:3px">2.5</span><span>blue value = fixed (input or spec)</span>
     <span class="sw" style="color:var(--moved);font-weight:700">D ⟹</span><span>formula shown where it now applies, and where it came from</span>
-    <span class="sw" style="color:var(--faint);font-style:italic">→D</span><span>greyed: this cell's formula is in use elsewhere</span>
+    <span class="sw" style="color:var(--moved);font-weight:700">→ D</span><span>this cell's formula has moved to D (hover to see it)</span>
     <span class="sw" style="box-shadow:inset 3px 0 0 ${BLOCK_COLORS[0]}"></span><span>part of an algebraic loop (solved together)</span>
     <span class="sw" style="color:var(--moved)">⊥</span><span>MIN/MAX/ABS/IF lowered to complementarity</span>
     <span class="sw" style="background:var(--over-bg)"></span><span>over-specified region</span>
