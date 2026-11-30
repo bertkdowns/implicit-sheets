@@ -1,0 +1,10 @@
+{
+  "name": "implicit-sheets",
+  "private": true,
+  "type": "module",
+  "description": "Implicit spreadsheet: formulas are equations that move when you change what's fixed",
+  "scripts": {
+    "test": "node --test tests/",
+    "serve": "python3 -m http.server 8000"
+  }
+}

@@ -6,7 +6,7 @@ A spreadsheet where formulas are *equations*, not assignments. You decide which
 values are fixed, and the sheet works out what every formula should compute.
 Fix an output and free an input, and the formulas move to where they are needed.
 
-It's a single HTML file with no build step and no server. Open `index.html` in a browser.
+Plain ES modules with no build step and no dependencies. See [Running it](#running-it).
 
 ## The idea
 
@@ -150,8 +150,60 @@ POUNCE as one problem. The last `.nl` file and the solver result are viewable in
 - **Mockup shortcuts:** finite-difference Jacobians, dense linear algebra, and a full
   re-analysis on every edit. That's fine for a few hundred cells, not for large models.
 
-## Files
+## Running it
 
-- `index.html`: the whole app (parser, structural analysis, solvers, UI).
-- If a `pounce.wasm` sits next to it, that copy is used. Otherwise the app falls back
-  to the build hosted with the POUNCE demo.
+Browsers don't load ES modules from `file://`, so serve the folder with any static
+server:
+
+```bash
+python3 -m http.server 8000     # or: npm run serve
+```
+
+then open http://localhost:8000. The core has tests that run under Node (20+), with no packages
+to install:
+
+```bash
+npm test
+```
+
+If a `pounce.wasm` sits next to `index.html`, that copy is used. Otherwise the app
+falls back to the build hosted with the POUNCE demo.
+
+## Code layout
+
+The layers depend only downwards: `core` uses nothing else, `solve` uses `core`,
+and `ui` uses both. The core and solvers have no DOM code, which is why the tests can run them in Node.
+
+```
+index.html              markup only
+css/style.css
+src/
+  main.js               entry point: event wiring and start-up
+  demo.js               the demo sheet
+  core/
+    util.js             cell addresses, ordering, number formatting
+    formula.js          tokenizer, parser, evaluator, name resolution
+    lowering.js         MIN/MAX/ABS/IF → slacks + complementarity pairs
+    structure.js        equations and unknowns, matching, Dulmage–Mendelsohn, blocks
+    state.js            the mutable state, with setters
+  solve/
+    numerics.js         evaluating equations, damped Newton, Fischer–Burmeister
+    nl.js               AMPL .nl export
+    pounce.js           WASI host and loader for POUNCE, block solve via .nl
+    driver.js           per-block choice of Newton or POUNCE, in solve order
+  ui/
+    config.js           columns and grid size
+    dom.js              DOM handles, toast
+    format.js           names and pretty-printed equations
+    grid.js             building the grid and what each column of each cell shows
+    inspector.js        the strip under the formula bar
+    side.js             model summary, solve order, solver details, incidence matrix
+    edits.js            editing cells, fixing and freeing
+    persist.js          localStorage and undo
+    app.js              render / refresh / select
+tests/core.test.js      parser, structure, lowering, Newton, .nl export
+```
+
+State lives in `core/state.js` as exported `let` bindings. Other modules read them
+directly; because ES module imports are read-only, they change them only through
+the setters (`setSheet`, `setModel`, …).

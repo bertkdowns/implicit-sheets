@@ -1,0 +1,121 @@
+// Formula language: tokenizer, parser, evaluator, and name resolution.
+
+import { ADDR_RE, mk, splitKey } from './util.js';
+
+export const FN = {
+  SQRT: a => Math.sqrt(a[0]), EXP: a => Math.exp(a[0]), LN: a => Math.log(a[0]), LOG10: a => Math.log10(a[0]),
+  LOG: a => a.length > 1 ? Math.log(a[0]) / Math.log(a[1]) : Math.log10(a[0]),
+  SIN: a => Math.sin(a[0]), COS: a => Math.cos(a[0]), TAN: a => Math.tan(a[0]),
+  ASIN: a => Math.asin(a[0]), ACOS: a => Math.acos(a[0]), ATAN: a => Math.atan(a[0]),
+  PI: () => Math.PI, POWER: a => Math.pow(a[0], a[1]),
+  SUM: a => a.reduce((s, x) => s + x, 0), AVERAGE: a => a.reduce((s, x) => s + x, 0) / a.length,
+  // non-smooth: never evaluated directly, they are lowered to complementarity first
+  MIN: a => Math.min(...a), MAX: a => Math.max(...a), ABS: a => Math.abs(a[0]), IF: () => NaN,
+};
+export function tokenize(s) {
+  const toks = []; let i = 0;
+  while (i < s.length) {
+    const ch = s[i];
+    if (/\s/.test(ch)) { i++; continue; }
+    const rest = s.slice(i); let m;
+    // a $ makes an address explicit ($T$1, $T1, T$1)
+    if ((m = /^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(rest))) { toks.push({ t: 'num', v: parseFloat(m[0]) }); i += m[0].length; continue; }
+    if ((m = /^(?:\$([A-Za-z]{1,2})\$?(\d+)|([A-Za-z]{1,2})\$(\d+))(?![A-Za-z0-9_(])/.exec(rest))) { toks.push({ t: 'ref', v: (m[1] || m[3]).toUpperCase() + (m[2] || m[4]) }); i += m[0].length; continue; }
+    // a bare word: a function if followed by "(", otherwise a name, otherwise an address
+    if ((m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(rest))) { toks.push({ t: 'id', v: m[0] }); i += m[0].length; continue; }
+    const two = rest.slice(0, 2);
+    if (two === '==' || two === '<=' || two === '>=') { toks.push({ t: 'op', v: two }); i += 2; continue; }
+    if ('+-*/^(),:<>'.includes(ch)) { toks.push({ t: 'op', v: ch }); i++; continue; }
+    throw new Error(`Unexpected '${ch}'`);
+  }
+  return toks;
+}
+export function parseFormula(src) {
+  const toks = tokenize(src); let p = 0;
+  const isOp = v => toks[p] && toks[p].t === 'op' && toks[p].v === v;
+  const eat = v => { if (!isOp(v)) throw new Error(`Expected '${v}'`); p++; };
+  const expr = () => { let l = term(); while (isOp('+') || isOp('-')) { const op = toks[p++].v; l = { t: 'bin', op, l, r: term() }; } return l; };
+  const term = () => { let l = unary(); while (isOp('*') || isOp('/')) { const op = toks[p++].v; l = { t: 'bin', op, l, r: unary() }; } return l; };
+  const unary = () => { if (isOp('-')) { p++; return { t: 'neg', x: unary() }; } if (isOp('+')) { p++; return unary(); } return power(); };
+  const power = () => { const b = primary(); if (isOp('^')) { p++; return { t: 'bin', op: '^', l: b, r: unary() }; } return b; };
+  const arg = () => { const l = expr(); for (const op of ['<=', '>=', '<', '>']) if (isOp(op)) { p++; return { t: 'cmp', op, l, r: expr() }; } return l; };
+  function primary() {
+    const tk = toks[p]; if (!tk) throw new Error('Unexpected end of formula');
+    if (tk.t === 'num') { p++; return { t: 'num', v: tk.v }; }
+    // ranges take addresses only: A4:A8, $A$4:$A$8
+    const addrOf = t => t && (t.t === 'ref' ? t.v : t.t === 'id' && ADDR_RE.test(t.v) ? t.v : null);
+    if ((tk.t === 'ref' || tk.t === 'id') && toks[p + 1] && toks[p + 1].t === 'op' && toks[p + 1].v === ':') {
+      const a = addrOf(tk), b = addrOf(toks[p + 2]);
+      if (!a || !b) throw new Error('Ranges need two addresses, e.g. A4:A8');
+      p += 3; return { t: 'range', a, b };
+    }
+    if (tk.t === 'ref') { p++; return { t: 'ref', r: tk.v }; }
+    if (tk.t === 'id') {
+      p++;
+      const name = tk.v.toUpperCase();
+      if (!isOp('(')) return { t: 'word', w: tk.v };      // resolved once the sheet's names are known
+      if (!FN[name]) throw new Error(`Unknown function ${tk.v}`);
+      eat('('); const args = [];
+      if (!isOp(')')) { args.push(arg()); while (isOp(',')) { p++; args.push(arg()); } }
+      eat(')'); return { t: 'fn', name, args };
+    }
+    if (isOp('(')) { p++; const e = expr(); eat(')'); return e; }
+    throw new Error(`Unexpected '${tk.v}'`);
+  }
+  const lhs = expr();
+  if (isOp('==')) { p++; const rhs = expr(); if (p < toks.length) throw new Error(`Unexpected '${toks[p].v}'`); return { t: 'eq', lhs, rhs }; }
+  if (p < toks.length) throw new Error(`Unexpected '${toks[p].v}'`);
+  return lhs;
+}
+export function expandRange(a, b) {
+  const [c1, r1] = splitKey(a), [c2, r2] = splitKey(b), out = [];
+  for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) out.push(mk(c, r));
+  return out;
+}
+export function refsOf(n, set) {
+  if (n.t === 'ref') set.add(n.r);
+  else if (n.t === 'range') expandRange(n.a, n.b).forEach(k => set.add(k));
+  else if (n.t === 'bin' || n.t === 'cmp') { refsOf(n.l, set); refsOf(n.r, set); }
+  else if (n.t === 'neg') refsOf(n.x, set);
+  else if (n.t === 'fn') n.args.forEach(a => refsOf(a, set));
+  return set;
+}
+export function evalAst(n, get) {
+  switch (n.t) {
+    case 'num': return n.v;
+    case 'ref': return get(n.r);
+    case 'range': case 'cmp': return NaN;
+    case 'neg': return -evalAst(n.x, get);
+    case 'bin': {
+      const a = evalAst(n.l, get), b = evalAst(n.r, get);
+      return n.op === '+' ? a + b : n.op === '-' ? a - b : n.op === '*' ? a * b : n.op === '/' ? a / b : Math.pow(a, b);
+    }
+    case 'fn': {
+      const vals = [];
+      for (const a of n.args) { if (a.t === 'range') expandRange(a.a, a.b).forEach(k => vals.push(get(k))); else vals.push(evalAst(a, get)); }
+      return FN[n.name](vals);
+    }
+  }
+}
+// names -> cell addresses. A bare word is a name if the sheet defines it (names are
+// case-sensitive), otherwise an uppercase address like B7; $B$7 is always the address.
+export function resolve(n, names) {
+  switch (n.t) {
+    case 'word': {
+      if (names.has(n.w)) return { t: 'ref', r: names.get(n.w) };
+      if (ADDR_RE.test(n.w)) return { t: 'ref', r: n.w };
+      if (FN[n.w.toUpperCase()]) throw new Error(`${n.w} is a function: write ${n.w}(…)`);
+      if (ADDR_RE.test(n.w.toUpperCase())) throw new Error(`Unknown name ${n.w} (addresses are uppercase: ${n.w.toUpperCase()})`);
+      throw new Error(`Unknown name ${n.w}`);
+    }
+    case 'neg': return { t: 'neg', x: resolve(n.x, names) };
+    case 'bin': case 'cmp': return { ...n, l: resolve(n.l, names), r: resolve(n.r, names) };
+    case 'fn': return { ...n, args: n.args.map(a => resolve(a, names)) };
+    default: return n;
+  }
+}
+export const astCache = new Map();
+export function parseCached(src) {
+  if (!astCache.has(src)) { try { astCache.set(src, { ast: parseFormula(src) }); } catch (e) { astCache.set(src, { err: e.message }); } }
+  return astCache.get(src);
+}
