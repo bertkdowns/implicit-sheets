@@ -66,11 +66,28 @@ table#grid{border-collapse:collapse;table-layout:fixed;user-select:none}
 #grid th.corner{left:0;z-index:3}
 #grid th.hl{background:color-mix(in srgb,var(--sel) 18%,var(--head));color:var(--ink)}
 #grid td{border:1px solid var(--grid);height:24px;padding:0 6px;position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;cursor:cell}
-#grid td.fname{border-left:2px solid var(--line)}
+#grid td.gstart{border-left:2px solid var(--line)}
 #grid td.fname .desc{color:var(--muted);font-size:12px}
-#grid td.fname.label{overflow:visible;text-overflow:clip;color:var(--ink)}
-#grid td.fname.head{font-weight:700;letter-spacing:.04em;font-size:11.5px;color:var(--muted)}
-#grid td.fname.title{font-weight:700;font-size:14px}
+#grid td.label.label.clip{overflow:hidden;text-overflow:ellipsis}
+#grid td.label.label{overflow:visible;text-overflow:clip;color:var(--ink);text-align:left;font:13px system-ui,-apple-system,"Segoe UI",sans-serif;font-style:normal}
+#grid td.label.head{font-weight:700;letter-spacing:.04em;font-size:11.5px;color:var(--muted)}
+#grid td.label.title{font-weight:700;font-size:14px}
+#grid td.fresid{font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;text-align:right;color:var(--muted)}
+#grid td.fresid.ok{color:var(--ok)}
+#grid td.fresid.bad{color:var(--over);font-weight:600}
+#grid td.fdiag{font-size:11.5px;color:var(--muted)}
+#grid td.fdiag.bad{color:var(--over)}
+#grid td.fdiag.warn{color:var(--under)}
+#grid td.fdiag .bdot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:0}
+#grid td.fdiag .pc{color:var(--moved);font-weight:600}
+#grid td.dim{opacity:.42}
+#grid td.inblock{outline:2px solid var(--bc,var(--sel));outline-offset:-2px}
+#grid td .bnum{position:absolute;left:4px;top:50%;transform:translateY(-50%);font-size:9.5px;font-weight:700;color:var(--muted);font-family:system-ui,sans-serif}
+.views{display:flex;gap:3px;align-items:center}
+.views .lbl{color:var(--muted);font-size:12px;margin-right:2px}
+.tog{padding:3px 8px;font-size:12px;border-radius:5px}
+.tog.on{background:color-mix(in srgb,var(--sel) 14%,var(--panel));border-color:var(--sel);color:var(--sel);font-weight:600}
+.views .sep{width:1px;height:18px;background:var(--line);margin:0 4px}
 #grid td.fval{text-align:right}
 #grid td.fval.fixed{color:var(--fixed);font-weight:600}
 #grid td.fval.fixed::before{content:"";position:absolute;left:0;top:0;border-style:solid;border-width:6px 6px 0 0;border-color:var(--fixed) transparent transparent transparent}
@@ -139,10 +156,11 @@ details pre{font:11px ui-monospace,monospace;background:var(--panel);border:1px 
   <h1>Implicit Sheet</h1>
   <span class="sub">equation-oriented spreadsheet mockup</span>
   <span class="sp"></span>
+  <span class="views" id="views"></span>
   <select id="mode" title="Solver">
-    <option value="auto">Auto: Newton, POUNCE for ⊥ blocks and failures</option>
-    <option value="newton">Newton only (Fischer–Burmeister for ⊥)</option>
-    <option value="pounce">POUNCE: whole sheet as one NLP</option>
+    <option value="auto">Auto (Newton + POUNCE)</option>
+    <option value="newton">Newton only</option>
+    <option value="pounce">POUNCE, whole sheet</option>
   </select>
   <span class="pill click" id="pstat"></span>
   <label class="chk"><input type="checkbox" id="auto" checked> auto-solve</label>
@@ -165,9 +183,15 @@ details pre{font:11px ui-monospace,monospace;background:var(--panel);border:1px 
 <script>
 "use strict";
 // ============================================================ basics
-// Each logical cell (A4, B7, ...) is three columns: name | value | formula.
-const ROWS = 30, GROUPS = 4, FIELDS = ['name', 'value', 'formula'];
-const FW = { name: 140, value: 110, formula: 250 };
+// Each logical cell (A4, B7, ...) spans several columns: name | value | formula | residual | diagnostics.
+// Which of them are shown is a view setting; turning them all off but value gives a plain spreadsheet.
+const ROWS = 30, GROUPS = 4;
+const ALL_FIELDS = ['name', 'value', 'formula', 'resid', 'diag'];
+const EDITABLE = new Set(['name', 'value', 'formula']);
+const FW = { name: 140, value: 110, formula: 250, resid: 92, diag: 190 };
+const FIELD_LABEL = { name: 'name', value: 'value', formula: 'formula', resid: 'residual', diag: 'block / diagnostics' };
+let view = { name: true, value: true, formula: true, resid: false, diag: false, structure: false };
+const shown = () => ALL_FIELDS.filter(f => view[f]);
 const NUM_RE = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
 const BLOCK_COLORS = ['#7a3fc2', '#0f8a7e', '#c2601f', '#2f6fd6', '#b3307a', '#5d7a12'];
 const POUNCE_URLS = ['pounce.wasm', 'https://kitchingroup.cheme.cmu.edu/pounce/demo/pounce.wasm'];
@@ -414,9 +438,12 @@ function loadDemo() {
   }
 }
 const STORE = 'implicit-sheet-v2';
-function save() { try { localStorage.setItem(STORE, JSON.stringify({ sheet, lastMatch, mode: $('mode').value })); } catch (e) { } }
+function save() { try { localStorage.setItem(STORE, JSON.stringify({ sheet, lastMatch, mode: $('mode').value, view })); } catch (e) { } }
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && s.sheet) { sheet = s.sheet; lastMatch = s.lastMatch || {}; if (s.mode) $('mode').value = s.mode; return true; } } catch (e) { }
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE));
+    if (s && s.sheet) { sheet = s.sheet; lastMatch = s.lastMatch || {}; if (s.mode) $('mode').value = s.mode; if (s.view) view = { ...view, ...s.view }; return true; }
+  } catch (e) { }
   return false;
 }
 function pushUndo() { undoStack.push(JSON.stringify(sheet)); if (undoStack.length > 200) undoStack.shift(); }
@@ -880,6 +907,7 @@ function runSolve() {
 
 // ============================================================ edits
 function commitField(k, f, text) {
+  if (!EDITABLE.has(f)) return;
   text = text.trim();
   const old = sheet[k] || {}, c = { ...old };
   if (f === 'name') { if (text) c.name = text; else delete c.name; }
@@ -887,7 +915,8 @@ function commitField(k, f, text) {
     if (kindOf(c) === 'constraint') { toast('A constraint cell has no value: it shows whether the equation holds'); return; }
     if (!text) { if (c.formula) c.fixed = false; else { delete c.value; delete c.fixed; } }   // clearing a spec sends the formula home
     else if (NUM_RE.test(text)) { c.value = parseFloat(text); c.fixed = true; }
-    else { toast('Values are numbers. Put text in the name column, formulas in the formula column.'); return; }
+    else if (!c.formula && !finite(c.value)) c.name = text;    // plain text in an empty cell: a text cell, like any spreadsheet
+    else { toast('This cell is a variable, so its value must be a number. Text goes in the name column.'); return; }
   } else {
     const src = text.replace(/^=/, '').trim();
     if (!src) { delete c.formula; if (finite(c.value)) c.fixed = true; else delete c.fixed; }
@@ -911,9 +940,12 @@ function setValue(k, v) {
 function fieldText(k, f) {
   const c = sheet[k]; if (!c) return '';
   if (f === 'name') return c.name || '';
-  if (f === 'value') return finite(c.value) ? String(c.value) : '';
-  return c.formula || '';
+  if (f === 'value') return finite(c.value) ? String(c.value) : (!c.formula && labelField() === 'value' ? c.name || '' : '');
+  if (f === 'formula') return c.formula || (!finite(c.value) && labelField() === 'formula' ? c.name || '' : '');
+  const d = document.createElement('div'); d.innerHTML = views(k)[f].html; return d.textContent;   // computed columns
 }
+// text cells show in the first editable column that is visible
+const labelField = () => ['name', 'value', 'formula'].find(f => view[f]) || null;
 
 // ============================================================ display helpers
 const $ = id => document.getElementById(id);
@@ -968,32 +1000,101 @@ function blockColor(b) { return BLOCK_COLORS[b % BLOCK_COLORS.length]; }
 
 // ============================================================ grid
 function buildGrid() {
+  const F = shown();
   let h = '<colgroup><col style="width:40px">';
-  for (let g = 0; g < GROUPS; g++) FIELDS.forEach(f => h += `<col style="width:${FW[f]}px">`);
+  for (let g = 0; g < GROUPS; g++) F.forEach(f => h += `<col style="width:${FW[f]}px">`);
   h += '</colgroup><thead><tr><th class="corner" rowspan="2"></th>';
-  for (let g = 0; g < GROUPS; g++) h += `<th colspan="3" data-col="${g}">${colName(g)}</th>`;
+  for (let g = 0; g < GROUPS; g++) h += `<th colspan="${F.length}" data-col="${g}">${colName(g)}</th>`;
   h += '</tr><tr>';
-  for (let g = 0; g < GROUPS; g++) FIELDS.forEach(f => h += `<th data-col="${g}">${f}</th>`);
+  for (let g = 0; g < GROUPS; g++) F.forEach(f => h += `<th data-col="${g}">${FIELD_LABEL[f]}</th>`);
   h += '</tr></thead><tbody>';
   for (let r = 0; r < ROWS; r++) {
     h += `<tr><th class="rh" data-row="${r}">${r + 1}</th>`;
-    for (let g = 0; g < GROUPS; g++) FIELDS.forEach(f => h += `<td id="${f[0]}-${mk(g, r)}" data-k="${mk(g, r)}" data-f="${f}"></td>`);
+    for (let g = 0; g < GROUPS; g++) F.forEach(f => h += `<td id="${f[0]}-${mk(g, r)}" data-k="${mk(g, r)}" data-f="${f}"></td>`);
     h += '</tr>';
   }
   grid.innerHTML = h + '</tbody>';
-  grid.style.width = (40 + GROUPS * (FW.name + FW.value + FW.formula)) + 'px';
+  grid.style.width = (40 + GROUPS * F.reduce((s, f) => s + FW[f], 0)) + 'px';
+}
+function renderViewToggles() {
+  const items = [['name', 'Name'], ['value', 'Value'], ['formula', 'Formula'], ['resid', 'Residual'], ['diag', 'Diagnostics']];
+  $('views').innerHTML = '<span class="lbl">Columns</span>' +
+    items.map(([f, t]) => `<button class="tog${view[f] ? ' on' : ''}" data-v="${f}" aria-pressed="${view[f]}">${t}</button>`).join('') +
+    `<span class="sep"></span><button class="tog${view.structure ? ' on' : ''}" data-v="structure" aria-pressed="${view.structure}" title="Colour cells by solve block">Structure</button>`;
+  $('views').querySelectorAll('.tog').forEach(b => b.onclick = () => {
+    const v = b.dataset.v;
+    if (v !== 'structure' && view[v] && shown().length === 1) { toast('At least one column must stay visible'); return; }
+    view[v] = !view[v];
+    if (v !== 'structure') buildGrid();
+    save(); render();
+  });
 }
 
 function views(k) {
+  const V = baseViews(k), M = model, n = M.nodes[k], c = sheet[k] || {};
+  V.resid = { cls: ['fresid'], html: '', title: '', style: '' };
+  V.diag = { cls: ['fdiag'], html: '', title: '', style: '' };
+  if (!n || n.kind === 'label') return V;
+  if (n.kind === 'error' || n.err) { V.diag.cls.push('bad'); V.diag.html = esc(n.msg || n.err); V.diag.title = V.diag.html; return V; }
+  // which equation is this cell's business: the one that determines it, or its own
+  let e = null;
+  if (n.kind === 'constraint') e = M.eqIndex.get(k);
+  else if (!c.fixed) { const me = M.matchV[M.vIdx.get(k)]; if (me >= 0) e = me; }
+  else if (n.kind === 'formula') e = M.eqIndex.get(k);
+  // residual column: scaled residual |a − b| / max(|a|, |b|)
+  const r = e != null && M.solved ? M.resid[e] : null;
+  if (r && isFinite(r.r)) {
+    const ok = Math.abs(r.r) < 1e-8;
+    V.resid.cls.push(ok ? 'ok' : 'bad');
+    V.resid.html = (ok ? '✓ ' : '✗ ') + (r.r === 0 ? '0' : Math.abs(r.r).toExponential(0));
+    V.resid.title = `Equation from ${M.eqs[e].owner}: ${fmt(r.a)} − ${fmt(r.b)} = ${fmt(r.a - r.b)} (relative ${r.r.toExponential(2)})`;
+  }
+  // diagnostics column: block membership, solver, and anything wrong
+  const blockTxt = b => {
+    const blk = M.blocks[b], s = M.blockStatus[b], size = blk.eqs.length, loop = size > 1 || M.eqs[blk.eqs[0]].refs.includes(M.freeVars[blk.vars[0]]);
+    let t = `<span class="bdot" style="background:${loop ? blockColor(b) : 'var(--line)'}"></span>#${b + 1}${size > 1 ? ` · ${size}×${size}` : loop ? ' · self' : ''}`;
+    if (s) t += s.ok ? ` · ${s.solver === 'pounce' ? '<span class="pc">POUNCE</span>' : 'Newton'} ${s.iters} it` : ` · ✗ ${esc(s.msg)}`;
+    if (s && !s.ok) V.diag.cls.push('bad');
+    return t;
+  };
+  if (n.kind === 'constraint') {
+    const mv = M.matchE[e];
+    if (mv >= 0) V.diag.html = blockTxt(M.blockOfEq[e]) + ` · sets ${esc(disp(M.freeVars[mv]))}`;
+    else { V.diag.cls.push('bad'); V.diag.html = 'over-specified: no unknown left'; }
+  } else if (c.fixed) {
+    if (n.kind === 'formula') {
+      const mv = M.matchE[e];
+      if (mv >= 0) V.diag.html = `spec · its formula sets ${esc(disp(M.freeVars[mv]))}`;
+      else { V.diag.cls.push('bad'); V.diag.html = 'over-specified: free a red-dashed cell'; }
+    } else V.diag.html = 'input';
+  } else {
+    const v = M.vIdx.get(k);
+    if (e == null) { V.diag.cls.push('warn'); V.diag.html = 'no equation: fix this or an amber cell'; }
+    else {
+      V.diag.html = blockTxt(M.blockOfEq[e]);
+      if (M.varPart[v] === 'over') { V.diag.cls.push('bad'); V.diag.html += ' · in over-specified part'; }
+      if (M.varPart[v] === 'under') { V.diag.cls.push('warn'); V.diag.html += ' · in under-specified part'; }
+    }
+  }
+  const empties = M.warnings.filter(w => w.startsWith(k + ' refers to empty'));
+  if (empties.length) { V.diag.cls.push('warn'); V.diag.html += ' · ' + esc(empties.map(w => w.split(' ')[4]).join(', ')) + ' empty'; }
+  V.diag.title = V.diag.html.replace(/<[^>]+>/g, '');
+  return V;
+}
+function baseViews(k) {
   const M = model, c = sheet[k] || {}, n = M.nodes[k];
   const V = { name: { cls: ['fname'], html: '', title: '', style: '' }, value: { cls: ['fval'], html: '', title: '', style: '' }, formula: { cls: ['fform'], html: '', title: '', style: '' } };
   if (c.name) {
     const h = handleOf(c.name);
     if (!n || n.kind === 'label') {
-      V.name.cls.push('label'); V.name.html = esc(c.name);
-      if (/^[A-Z][A-Z &+·-]+$/.test(c.name)) V.name.cls.push('head');
-      if (k === 'A1') V.name.cls.push('title');
+      const lf = labelField();
+      if (lf) {
+        V[lf].cls.push('label'); V[lf].html = esc(c.name);
+        if (/^[A-Z][A-Z &+·-]+$/.test(c.name)) V[lf].cls.push('head');
+        if (k === 'A1') V[lf].cls.push('title');
+      }
     } else {
+      if (!view.name) V.value.title = c.name;
       const desc = h ? c.name.trim().slice(h.length).trim() : c.name;
       V.name.html = h ? `<b>${esc(h)}</b> <span class="desc">${esc(desc)}</span>` : `<span class="desc">${esc(desc)}</span>`;
       V.name.title = h ? `@${h}` : '';
@@ -1072,10 +1173,27 @@ function renderGrid() {
   const [sg, sr] = splitKey(sel.k);
   grid.querySelectorAll('th[data-col]').forEach(th => th.classList.toggle('hl', +th.dataset.col === sg));
   grid.querySelectorAll('th[data-row]').forEach(th => th.classList.toggle('hl', +th.dataset.row === sr));
+  const F = shown(), selBlock = view.structure ? structBlock(sel.k) : null;
   for (let r = 0; r < ROWS; r++) for (let g = 0; g < GROUPS; g++) {
     const k = mk(g, r), V = views(k);
-    for (const f of FIELDS) {
+    // structure view: every cell takes the colour of the block that solves it. Simultaneous
+    // loops get a strong block colour, one-equation blocks a faint neutral, everything else dims.
+    let sStyle = '', sCls = null, badge = '';
+    if (view.structure) {
+      const b = structBlock(k), n = model.nodes[k];
+      if (b != null) {
+        const blk = model.blocks[b], loop = blk.eqs.length > 1 || model.eqs[blk.eqs[0]].refs.includes(model.freeVars[blk.vars[0]]);
+        sStyle = loop ? `background:color-mix(in srgb,${blockColor(b)} 26%,transparent);--bc:${blockColor(b)}` : `background:color-mix(in srgb,var(--muted) 9%,transparent);--bc:var(--muted)`;
+        badge = `<span class="bnum">${b + 1}</span>`;
+        if (selBlock != null && b === selBlock) sCls = 'inblock';
+      } else if (n && (n.kind === 'label' || (isVarKind(n) && sheet[k].fixed))) sCls = 'dim';
+    }
+    F.forEach((f, i) => {
       const td = $(`${f[0]}-${k}`), v = V[f];
+      if (i === 0) v.cls.push('gstart');
+      if (sCls) v.cls.push(sCls);
+      if (sStyle && !v.cls.includes('over') && !v.cls.includes('under')) v.style = (v.style ? v.style + ';' : '') + sStyle;
+      if (badge && f === 'value') v.html = badge + v.html;
       if (k === sel.k) v.cls.push(f === sel.f ? 'sel' : 'rowsel');
       if (f === 'value') {
         if (rel.prec.has(k)) v.cls.push('prec');
@@ -1087,8 +1205,18 @@ function renderGrid() {
       td.innerHTML = v.html;
       td.title = v.title;
       td.style.cssText = v.style;
-    }
+    });
   }
+  // text overflows into the next cell only when that cell is empty, as in any spreadsheet
+  grid.querySelectorAll('td.label').forEach(td => { const nx = td.nextElementSibling; if (nx && nx.textContent.trim()) td.classList.add('clip'); });
+}
+// the block that solves a cell (free variable or matched constraint), or null
+function structBlock(k) {
+  const M = model, n = M.nodes[k], c = sheet[k];
+  if (!n) return null;
+  if (isVarKind(n) && !c.fixed) { const me = M.matchV[M.vIdx.get(k)]; return me >= 0 ? M.blockOfEq[me] : null; }
+  if (n.kind === 'constraint' && !n.err) { const e = M.eqIndex.get(k); return e != null && M.matchE[e] >= 0 ? M.blockOfEq[e] : null; }
+  return null;
 }
 
 function blockDesc(b, exclude) {
@@ -1188,7 +1316,12 @@ function renderPounceStatus() {
 
 function renderSide() {
   const M = model, V = M.freeVars.length, E = M.eqs.length, dof = V - E;
-  let h = '<h2>Model</h2><div class="stats">' +
+  let h = '';
+  if (view.structure) {
+    const loops = M.blocks.filter(b => b.eqs.length > 1).length;
+    h += `<h2>Structure view</h2><div class="help"><p>Each cell is coloured by the block that solves it; the number is its place in the solve order. Coloured cells are simultaneous loops (${loops} here), faint grey cells are solved one at a time, and dimmed cells are fixed inputs or text. Select a cell to outline the rest of its block.</p></div>`;
+  }
+  h += '<h2>Model</h2><div class="stats">' +
     `<div class="stat"><div class="n">${M.nVars}</div><div class="l">variables</div></div>` +
     `<div class="stat"><div class="n">${M.nVars - (V - M.nAux)}</div><div class="l">fixed</div></div>` +
     `<div class="stat"><div class="n">${E - M.nAux}</div><div class="l">equations${M.nAux ? ` <span title="hidden: ${M.nAux} lowering variables and equations">+${M.nAux}</span>` : ''}</div></div>` +
@@ -1274,11 +1407,13 @@ function incidenceSVG(M) {
 }
 
 function render() {
+  if (!view[sel.f]) sel = { k: sel.k, f: shown()[0] };
   $('refBox').textContent = sel.k;
-  $('fieldLbl').textContent = sel.f;
-  fx.placeholder = { name: 'handle and description, e.g. D diameter, m', value: 'a number (fixes this cell)', formula: 'e.g. @mdot/(@rho*@Ax), or a == b' }[sel.f];
+  $('fieldLbl').textContent = FIELD_LABEL[sel.f];
+  fx.readOnly = !EDITABLE.has(sel.f);
+  fx.placeholder = { name: 'handle and description, e.g. D diameter, m', value: 'a number (fixes this cell), or text', formula: 'e.g. @mdot/(@rho*@Ax), or a == b', resid: '(computed)', diag: '(computed)' }[sel.f];
   if (document.activeElement !== fx) fx.value = fieldText(sel.k, sel.f);
-  renderPounceStatus(); renderGrid(); renderInspector(); renderSide();
+  renderViewToggles(); renderPounceStatus(); renderGrid(); renderInspector(); renderSide();
 }
 function refresh() {
   model = buildModel();
@@ -1307,16 +1442,18 @@ grid.addEventListener('mousedown', ev => {
 });
 grid.addEventListener('dblclick', ev => { if (ev.target.closest('td[data-k]')) startEdit(); });
 function startEdit(ch) {
+  if (!EDITABLE.has(sel.f)) { toast(`The ${FIELD_LABEL[sel.f]} column is computed`); return; }
   editing = true; fx.focus();
   fx.value = ch !== undefined ? ch : fieldText(sel.k, sel.f);
   fx.setSelectionRange(fx.value.length, fx.value.length);
 }
 function move(dx, dy) {
-  let [g, r] = splitKey(sel.k), fi = FIELDS.indexOf(sel.f) + dx;
-  while (fi < 0) { if (g === 0) { fi = 0; break; } g--; fi += 3; }
-  while (fi > 2) { if (g === GROUPS - 1) { fi = 2; break; } g++; fi -= 3; }
+  const F = shown(), n = F.length;
+  let [g, r] = splitKey(sel.k), fi = Math.max(0, F.indexOf(sel.f)) + dx;
+  while (fi < 0) { if (g === 0) { fi = 0; break; } g--; fi += n; }
+  while (fi > n - 1) { if (g === GROUPS - 1) { fi = n - 1; break; } g++; fi -= n; }
   r = Math.max(0, Math.min(ROWS - 1, r + dy));
-  select(mk(g, r), FIELDS[fi]);
+  select(mk(g, r), F[fi]);
 }
 fx.addEventListener('focus', () => editing = true);
 fx.addEventListener('keydown', ev => {
@@ -1346,8 +1483,8 @@ $('auto').onchange = refresh;
 $('mode').onchange = refresh;
 $('pstat').onclick = () => { if (pounce.state === 'idle' || pounce.state === 'failed') { pounce.state = 'idle'; loadPounce(); } };
 
-buildGrid();
 if (!load()) loadDemo();
+buildGrid();
 refresh();
 </script>
 </body>
