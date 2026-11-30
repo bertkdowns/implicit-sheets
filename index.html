@@ -6,14 +6,14 @@
 <title>Implicit Sheet</title>
 <style>
 :root{
-  --bg:#f6f6f3; --panel:#ffffff; --ink:#1c1c1f; --muted:#6b6b72; --line:#dddcd7; --grid:#e9e8e4;
+  --bg:#f6f6f3; --panel:#ffffff; --ink:#1c1c1f; --muted:#6b6b72; --faint:#a3a3aa; --line:#dddcd7; --grid:#e9e8e4;
   --head:#efeeea; --sel:#1f5fbf; --fixed:#1f5fbf; --moved:#7a3fc2;
   --over-bg:#fde6e3; --over:#c0392b; --under-bg:#fff2cf; --under:#9a6200; --ok:#1d7a46;
   --chip:#f1f0ec;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#17171a; --panel:#1f1f23; --ink:#ececf0; --muted:#9a9aa3; --line:#34343a; --grid:#2b2b30;
+    --bg:#17171a; --panel:#1f1f23; --ink:#ececf0; --muted:#9a9aa3; --faint:#62626a; --line:#34343a; --grid:#2b2b30;
     --head:#26262b; --sel:#6ea2ff; --fixed:#7fb0ff; --moved:#b58cff;
     --over-bg:#3d2020; --over:#ff8a7a; --under-bg:#3a3018; --under:#f0c060; --ok:#5fd08f; --chip:#2a2a30;
   }
@@ -21,23 +21,23 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column}
-header{display:flex;align-items:center;gap:12px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+header{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
 header h1{font-size:15px;margin:0;font-weight:650;letter-spacing:-.01em}
 header .sub{color:var(--muted)}
 header .sp{flex:1}
-button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:4px 10px;cursor:pointer}
-button:hover{border-color:var(--sel)}
+button,select{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:4px 10px;cursor:pointer}
+button:hover,select:hover{border-color:var(--sel)}
 button.primary{background:var(--sel);color:#fff;border-color:var(--sel)}
 label.chk{display:flex;gap:5px;align-items:center;color:var(--muted)}
 
 .bar{display:flex;gap:8px;align-items:center;padding:6px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
-.bar .ref{width:64px;text-align:center;font-weight:600;border:1px solid var(--line);border-radius:5px;padding:4px 0;background:var(--head)}
-.bar .fxl{color:var(--muted);font-style:italic;font-family:Georgia,serif}
+.bar .ref{min-width:64px;text-align:center;font-weight:600;border:1px solid var(--line);border-radius:5px;padding:4px 8px;background:var(--head)}
+.bar .fxl{color:var(--muted);font-size:12px;min-width:54px}
 #fx{flex:1;font:13px ui-monospace,SFMono-Regular,Menlo,monospace;padding:5px 8px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink)}
 #fx:focus{outline:2px solid var(--sel);outline-offset:-1px}
 
 .inspect{display:flex;gap:14px;align-items:flex-start;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line);min-height:64px}
-.inspect .who{min-width:170px}
+.inspect .who{min-width:190px}
 .inspect .who b{font-size:14px}
 .inspect .who .lab{color:var(--muted)}
 .inspect .what{flex:1;min-width:0}
@@ -47,48 +47,59 @@ label.chk{display:flex;gap:5px;align-items:center;color:var(--muted)}
 .inspect .eq .r.hot{background:var(--moved);color:#fff;border-radius:3px;padding:0 2px}
 .inspect .val{display:flex;gap:6px;align-items:center}
 .inspect .val input{width:120px;font:13px ui-monospace,monospace;padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink);text-align:right}
-.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11.5px;font-weight:600;background:var(--chip);color:var(--muted)}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11.5px;font-weight:600;background:var(--chip);color:var(--muted);white-space:nowrap}
 .pill.fixed{background:color-mix(in srgb,var(--fixed) 15%,transparent);color:var(--fixed)}
 .pill.solved{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
 .pill.over{background:var(--over-bg);color:var(--over)}
 .pill.under{background:var(--under-bg);color:var(--under)}
 .pill.moved{background:color-mix(in srgb,var(--moved) 15%,transparent);color:var(--moved)}
+.pill.click{cursor:pointer}
 .note{color:var(--muted);margin-top:3px}
 
 main{flex:1;display:flex;min-height:0}
 .gridwrap{flex:1;overflow:auto;background:var(--panel)}
 table#grid{border-collapse:collapse;table-layout:fixed;user-select:none}
-#grid th{background:var(--head);color:var(--muted);font-weight:500;font-size:11.5px;border:1px solid var(--line);height:22px;position:sticky;top:0;z-index:2}
+#grid th{background:var(--head);color:var(--muted);font-weight:500;font-size:11.5px;border:1px solid var(--line);height:22px;position:sticky;z-index:2}
+#grid thead tr:first-child th{top:0}
+#grid thead tr:nth-child(2) th{top:22px;font-size:10.5px;font-weight:400;height:18px;color:var(--faint)}
 #grid th.rh{position:sticky;left:0;z-index:1;text-align:center}
 #grid th.corner{left:0;z-index:3}
 #grid th.hl{background:color-mix(in srgb,var(--sel) 18%,var(--head));color:var(--ink)}
-#grid td{border:1px solid var(--grid);height:24px;padding:0 6px;position:relative;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums;cursor:cell}
-#grid td.text{overflow:visible;color:var(--ink)}
-#grid td.text.head{font-weight:700;letter-spacing:.04em;font-size:11.5px;color:var(--muted)}
-#grid td.text.title{font-weight:700;font-size:14px}
-#grid td.num{text-align:right}
-#grid td.num.fixed{color:var(--fixed);font-weight:600}
-#grid td.num.fixed::before{content:"";position:absolute;left:0;top:0;border-style:solid;border-width:6px 6px 0 0;border-color:var(--fixed) transparent transparent transparent}
+#grid td{border:1px solid var(--grid);height:24px;padding:0 6px;position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;cursor:cell}
+#grid td.fname{border-left:2px solid var(--line)}
+#grid td.fname .desc{color:var(--muted);font-size:12px}
+#grid td.fname.label{overflow:visible;text-overflow:clip;color:var(--ink)}
+#grid td.fname.head{font-weight:700;letter-spacing:.04em;font-size:11.5px;color:var(--muted)}
+#grid td.fname.title{font-weight:700;font-size:14px}
+#grid td.fval{text-align:right}
+#grid td.fval.fixed{color:var(--fixed);font-weight:600}
+#grid td.fval.fixed::before{content:"";position:absolute;left:0;top:0;border-style:solid;border-width:6px 6px 0 0;border-color:var(--fixed) transparent transparent transparent}
+#grid td.fform{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink)}
+#grid td.fform.ghost{color:var(--faint);font-style:italic}
+#grid td.fform.moved{font-weight:600}
+#grid td.fform .from{color:var(--moved);font-weight:700;font-family:system-ui,sans-serif;font-size:11px;margin-right:3px}
+#grid td.fform .tag{color:var(--moved);font-weight:700;font-style:normal;font-family:system-ui,sans-serif;font-size:11px;margin-right:4px}
+#grid td.fform .tag.x{color:var(--over)}
+#grid td.fform .hint{color:var(--under);font-family:system-ui,sans-serif;font-style:italic}
+#grid td.fform.nonsmooth::after{content:"⊥";position:absolute;right:4px;top:3px;font-size:10px;color:var(--moved);font-style:normal}
 #grid td.over{background:var(--over-bg)}
 #grid td.under{background:var(--under-bg)}
-#grid td.under .v{color:var(--under)}
-#grid td.under .v::before{content:"? "}
+#grid td.fval.under .v{color:var(--under)}
+#grid td.fval.under .v::before{content:"? "}
 #grid td.fail .v{color:var(--over);text-decoration:wavy underline}
 #grid td.err{color:var(--over);font-weight:600}
-#grid td.con{text-align:center;font-style:italic}
-#grid td.con.ok{color:var(--ok)}
-#grid td.con.bad{color:var(--over)}
-#grid td .tag{position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:9.5px;font-weight:600;color:var(--moved);font-style:normal}
-#grid td .tag.x{color:var(--over)}
-#grid td.tagged{padding-left:46px}
+#grid td.fval.con{text-align:center;font-style:italic}
+#grid td.fval.con.ok{color:var(--ok)}
+#grid td.fval.con.bad{color:var(--over)}
 #grid td.loop{box-shadow:inset 3px 0 0 var(--bc)}
 #grid td.sel{outline:2px solid var(--sel);outline-offset:-2px;z-index:1}
+#grid td.rowsel{background:color-mix(in srgb,var(--sel) 6%,transparent)}
 #grid td.prec{outline:1.5px dashed var(--fixed);outline-offset:-3px}
 #grid td.target{outline:2px solid var(--moved);outline-offset:-3px}
 #grid td.cand-over{outline:2px dashed var(--over);outline-offset:-3px}
 #grid td.cand-under{outline:2px dashed var(--under);outline-offset:-3px}
 
-aside{width:360px;border-left:1px solid var(--line);overflow:auto;padding:12px 14px;background:var(--bg)}
+aside{width:370px;border-left:1px solid var(--line);overflow:auto;padding:12px 14px;background:var(--bg)}
 aside h2{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:16px 0 6px}
 aside h2:first-child{margin-top:0}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -106,16 +117,20 @@ aside h2:first-child{margin-top:0}
 .blk:hover{border-color:var(--sel)}
 .blk .sw{width:4px;align-self:stretch;border-radius:2px;background:var(--line)}
 .blk .vs{flex:1;font-family:ui-monospace,monospace;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.blk .st{font-size:11px;color:var(--muted)}
+.blk .st{font-size:11px;color:var(--muted);white-space:nowrap}
 .blk .st.bad{color:var(--over)}
+.blk .st .pc{color:var(--moved);font-weight:600}
 .inc{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px;overflow:auto}
 .inc svg text{font:9.5px ui-monospace,monospace;fill:var(--muted)}
 .help{color:var(--muted);font-size:12px}
 .help p{margin:5px 0}
 .help code{background:var(--chip);padding:0 4px;border-radius:3px;color:var(--ink)}
+details pre{font:11px ui-monospace,monospace;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px;max-height:260px;overflow:auto}
 .legend{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;font-size:12px;color:var(--muted)}
-.legend .sw{width:28px;height:16px;border:1px solid var(--line);border-radius:3px;position:relative;font-size:9px;text-align:right;padding-right:2px}
+.legend .sw{width:34px;height:16px;border:1px solid var(--line);border-radius:3px;position:relative;font-size:9px;background:var(--panel);overflow:hidden;font-family:ui-monospace,monospace;padding-left:2px;line-height:15px}
 .warn{color:var(--under);font-size:12px}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:6px 12px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:.92}
 @media (max-width:800px){main{flex-direction:column} aside{width:auto;border-left:0;border-top:1px solid var(--line)}}
 </style>
 </head>
@@ -124,39 +139,51 @@ aside h2:first-child{margin-top:0}
   <h1>Implicit Sheet</h1>
   <span class="sub">equation-oriented spreadsheet mockup</span>
   <span class="sp"></span>
+  <select id="mode" title="Solver">
+    <option value="auto">Auto: Newton, POUNCE for ⊥ blocks and failures</option>
+    <option value="newton">Newton only (Fischer–Burmeister for ⊥)</option>
+    <option value="pounce">POUNCE: whole sheet as one NLP</option>
+  </select>
+  <span class="pill click" id="pstat"></span>
   <label class="chk"><input type="checkbox" id="auto" checked> auto-solve</label>
   <button class="primary" id="solveBtn">Solve</button>
   <button id="undoBtn" title="Ctrl/Cmd+Z">Undo</button>
   <button id="resetBtn">Reset demo</button>
 </header>
 <div class="bar">
-  <div class="ref" id="refBox">B3</div>
-  <span class="fxl">fx</span>
-  <input id="fx" spellcheck="false" autocomplete="off" placeholder="number, =formula, =lhs == rhs, or text">
+  <div class="ref" id="refBox">A4</div>
+  <span class="fxl" id="fieldLbl">value</span>
+  <input id="fx" spellcheck="false" autocomplete="off">
 </div>
 <div class="inspect" id="inspect"></div>
 <main>
   <div class="gridwrap" id="gridwrap"><table id="grid"></table></div>
   <aside id="side"></aside>
 </main>
+<div id="toast"></div>
 
 <script>
 "use strict";
 // ============================================================ basics
-const ROWS = 32, COLS = 8;
-const COLW = [150, 140, 80, 270, 110, 110, 110, 110];
+// Each logical cell (A4, B7, ...) is three columns: name | value | formula.
+const ROWS = 30, GROUPS = 4, FIELDS = ['name', 'value', 'formula'];
+const FW = { name: 140, value: 110, formula: 250 };
 const NUM_RE = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
-const REF_IN_TEXT = /(?<![A-Za-z0-9_.])\$?([A-Za-z]{1,2})\$?(\d+)(?![A-Za-z0-9_(])/g;
 const BLOCK_COLORS = ['#7a3fc2', '#0f8a7e', '#c2601f', '#2f6fd6', '#b3307a', '#5d7a12'];
+const POUNCE_URLS = ['pounce.wasm', 'https://kitchingroup.cheme.cmu.edu/pounce/demo/pounce.wasm'];
+const POUNCE_OPTS = 'print_level 0\nmax_iter 3000\ntol 1e-10\nmax_wall_time 10\nbound_relax_factor 0\n';
 
 const colName = i => { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
 const colIdx = L => { let n = 0; for (const ch of L) n = n * 26 + (ch.charCodeAt(0) - 64); return n - 1; };
 const mk = (c, r) => colName(c) + (r + 1);
-// hidden variables created by lowering are named like "B25.s1" (owner cell + tag)
+// hidden variables created by lowering are named "<owner>.<tag><n>", e.g. "C6.s1"
 const isAux = k => k.includes('.');
+const auxOwner = k => k.slice(0, k.indexOf('.'));
 const splitKey = k => { const m = /^([A-Z]+)(\d+)/.exec(k); return [colIdx(m[1]), +m[2] - 1]; };
-const cellOrder = (a, b) => { const [ca, ra] = splitKey(a), [cb, rb] = splitKey(b); return ra - rb || ca - cb || (a < b ? -1 : a > b ? 1 : 0); };
+const cellOrder = (a, b) => { const [ca, ra] = splitKey(a), [cb, rb] = splitKey(b); return ca - cb || ra - rb || (a < b ? -1 : a > b ? 1 : 0); };
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+const finite = v => typeof v === 'number' && isFinite(v);
+const handleOf = name => { const m = /^[A-Za-z_][A-Za-z0-9_]*/.exec((name || '').trim()); return m ? m[0] : null; };
 function fmt(v) {
   if (v == null || Number.isNaN(v)) return '—';
   if (!isFinite(v)) return '#NUM';
@@ -165,6 +192,7 @@ function fmt(v) {
   if (a < 1e-3 || a >= 1e7) return v.toExponential(3).replace(/\.?0+e/, 'e');
   return String(parseFloat(v.toPrecision(6)));
 }
+function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2200); }
 
 // ============================================================ formula parser
 const FN = {
@@ -172,9 +200,10 @@ const FN = {
   LOG: a => a.length > 1 ? Math.log(a[0]) / Math.log(a[1]) : Math.log10(a[0]),
   SIN: a => Math.sin(a[0]), COS: a => Math.cos(a[0]), TAN: a => Math.tan(a[0]),
   ASIN: a => Math.asin(a[0]), ACOS: a => Math.acos(a[0]), ATAN: a => Math.atan(a[0]),
-  ABS: a => Math.abs(a[0]), PI: () => Math.PI, POWER: a => Math.pow(a[0], a[1]),
-  SUM: a => a.reduce((s, x) => s + x, 0), MIN: a => Math.min(...a), MAX: a => Math.max(...a),
-  AVERAGE: a => a.reduce((s, x) => s + x, 0) / a.length,
+  PI: () => Math.PI, POWER: a => Math.pow(a[0], a[1]),
+  SUM: a => a.reduce((s, x) => s + x, 0), AVERAGE: a => a.reduce((s, x) => s + x, 0) / a.length,
+  // non-smooth: never evaluated directly, they are lowered to complementarity first
+  MIN: a => Math.min(...a), MAX: a => Math.max(...a), ABS: a => Math.abs(a[0]), IF: () => NaN,
 };
 function tokenize(s) {
   const toks = []; let i = 0;
@@ -182,11 +211,13 @@ function tokenize(s) {
     const ch = s[i];
     if (/\s/.test(ch)) { i++; continue; }
     const rest = s.slice(i); let m;
+    if ((m = /^@([A-Za-z_][A-Za-z0-9_]*)/.exec(rest))) { toks.push({ t: 'ref', v: '@' + m[1] }); i += m[0].length; continue; }
     if ((m = /^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(rest))) { toks.push({ t: 'num', v: parseFloat(m[0]) }); i += m[0].length; continue; }
     if ((m = /^\$?([A-Za-z]{1,2})\$?(\d+)(?![A-Za-z0-9_(])/.exec(rest))) { toks.push({ t: 'ref', v: m[1].toUpperCase() + m[2] }); i += m[0].length; continue; }
-    if ((m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(rest))) { toks.push({ t: 'id', v: m[0].toUpperCase() }); i += m[0].length; continue; }
-    if (rest.startsWith('==')) { toks.push({ t: 'op', v: '==' }); i += 2; continue; }
-    if ('+-*/^(),:'.includes(ch)) { toks.push({ t: 'op', v: ch }); i++; continue; }
+    if ((m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(rest))) { toks.push({ t: 'id', v: m[0] }); i += m[0].length; continue; }
+    const two = rest.slice(0, 2);
+    if (two === '==' || two === '<=' || two === '>=') { toks.push({ t: 'op', v: two }); i += 2; continue; }
+    if ('+-*/^(),:<>'.includes(ch)) { toks.push({ t: 'op', v: ch }); i++; continue; }
     throw new Error(`Unexpected '${ch}'`);
   }
   return toks;
@@ -199,19 +230,22 @@ function parseFormula(src) {
   const term = () => { let l = unary(); while (isOp('*') || isOp('/')) { const op = toks[p++].v; l = { t: 'bin', op, l, r: unary() }; } return l; };
   const unary = () => { if (isOp('-')) { p++; return { t: 'neg', x: unary() }; } if (isOp('+')) { p++; return unary(); } return power(); };
   const power = () => { const b = primary(); if (isOp('^')) { p++; return { t: 'bin', op: '^', l: b, r: unary() }; } return b; };
+  const arg = () => { const l = expr(); for (const op of ['<=', '>=', '<', '>']) if (isOp(op)) { p++; return { t: 'cmp', op, l, r: expr() }; } return l; };
   function primary() {
     const tk = toks[p]; if (!tk) throw new Error('Unexpected end of formula');
     if (tk.t === 'num') { p++; return { t: 'num', v: tk.v }; }
     if (tk.t === 'ref') {
       p++;
-      if (isOp(':')) { p++; const b = toks[p]; if (!b || b.t !== 'ref') throw new Error('Bad range'); p++; return { t: 'range', a: tk.v, b: b.v }; }
+      if (isOp(':')) { p++; const b = toks[p]; if (!b || b.t !== 'ref' || tk.v[0] === '@' || b.v[0] === '@') throw new Error('Ranges need two addresses, e.g. A4:A8'); p++; return { t: 'range', a: tk.v, b: b.v }; }
       return { t: 'ref', r: tk.v };
     }
     if (tk.t === 'id') {
-      p++; if (!FN[tk.v]) throw new Error(`Unknown function ${tk.v}`);
+      p++;
+      const name = tk.v.toUpperCase();
+      if (!FN[name] || !isOp('(')) throw new Error(`Unknown '${tk.v}'. Named cells are written @${tk.v}`);
       eat('('); const args = [];
-      if (!isOp(')')) { args.push(expr()); while (isOp(',')) { p++; args.push(expr()); } }
-      eat(')'); return { t: 'fn', name: tk.v, args };
+      if (!isOp(')')) { args.push(arg()); while (isOp(',')) { p++; args.push(arg()); } }
+      eat(')'); return { t: 'fn', name, args };
     }
     if (isOp('(')) { p++; const e = expr(); eat(')'); return e; }
     throw new Error(`Unexpected '${tk.v}'`);
@@ -223,13 +257,13 @@ function parseFormula(src) {
 }
 function expandRange(a, b) {
   const [c1, r1] = splitKey(a), [c2, r2] = splitKey(b), out = [];
-  for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) out.push(mk(c, r));
+  for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) out.push(mk(c, r));
   return out;
 }
 function refsOf(n, set) {
   if (n.t === 'ref') set.add(n.r);
   else if (n.t === 'range') expandRange(n.a, n.b).forEach(k => set.add(k));
-  else if (n.t === 'bin') { refsOf(n.l, set); refsOf(n.r, set); }
+  else if (n.t === 'bin' || n.t === 'cmp') { refsOf(n.l, set); refsOf(n.r, set); }
   else if (n.t === 'neg') refsOf(n.x, set);
   else if (n.t === 'fn') n.args.forEach(a => refsOf(a, set));
   return set;
@@ -238,7 +272,7 @@ function evalAst(n, get) {
   switch (n.t) {
     case 'num': return n.v;
     case 'ref': return get(n.r);
-    case 'range': return NaN;
+    case 'range': case 'cmp': return NaN;
     case 'neg': return -evalAst(n.x, get);
     case 'bin': {
       const a = evalAst(n.l, get), b = evalAst(n.r, get);
@@ -251,102 +285,220 @@ function evalAst(n, get) {
     }
   }
 }
+// @name -> cell address
+function resolve(n, names) {
+  switch (n.t) {
+    case 'ref': {
+      if (n.r[0] !== '@') return n;
+      const k = names.get(n.r.slice(1));
+      if (!k) throw new Error(`Unknown name ${n.r}`);
+      return { t: 'ref', r: k };
+    }
+    case 'neg': return { t: 'neg', x: resolve(n.x, names) };
+    case 'bin': case 'cmp': return { ...n, l: resolve(n.l, names), r: resolve(n.r, names) };
+    case 'fn': return { ...n, args: n.args.map(a => resolve(a, names)) };
+    default: return n;
+  }
+}
 const astCache = new Map();
 function parseCached(src) {
   if (!astCache.has(src)) { try { astCache.set(src, { ast: parseFormula(src) }); } catch (e) { astCache.set(src, { err: e.message }); } }
   return astCache.get(src);
 }
 
+// ============================================================ lowering non-smooth functions to complementarity
+// Every MIN/MAX/ABS/IF becomes hidden nonnegative variables, an equality, and pairs u ⊥ v
+// (u ≥ 0, v ≥ 0, u·v = 0). Each construct adds as many equations as variables, so the
+// system stays square and the matching/block machinery applies unchanged.
+const R = r => ({ t: 'ref', r }), N = v => ({ t: 'num', v }), B = (op, l, r) => ({ t: 'bin', op, l, r });
+function lowerCell(k, asts) {
+  const ctx = { k, aux: [], eqs: [], n: 0 };
+  const newAux = (tag, lo, hi, init, role) => { const key = `${k}.${tag}${++ctx.n}`; ctx.aux.push({ key, lo, hi, init, role }); return key; };
+  function minmax(name, a, b) {
+    const ea = g => evalAst(a, g), eb = g => evalAst(b, g), mx = name === 'MAX';
+    const s1 = newAux('s', 0, Infinity, g => Math.max(mx ? eb(g) - ea(g) : ea(g) - eb(g), 0), `${name} slack`);
+    const s2 = newAux('s', 0, Infinity, g => Math.max(mx ? ea(g) - eb(g) : eb(g) - ea(g), 0), `${name} slack`);
+    const sg = mx ? '+' : '-';
+    ctx.eqs.push({ kind: 'equality', lhs: B(sg, a, R(s1)), rhs: B(sg, b, R(s2)), what: name });
+    ctx.eqs.push({ kind: 'comp', u: R(s1), v: R(s2), what: name });
+    return B(sg, a, R(s1));       // MAX = a + s1 ; MIN = a − s1
+  }
+  function low(n) {
+    switch (n.t) {
+      case 'num': case 'ref': return n;
+      case 'range': throw new Error('A range can only be a function argument');
+      case 'cmp': throw new Error('Comparisons are only allowed as the condition of IF');
+      case 'neg': return { t: 'neg', x: low(n.x) };
+      case 'bin': return B(n.op, low(n.l), low(n.r));
+      case 'fn': {
+        if (n.name === 'IF') {
+          if (n.args.length !== 3 || n.args[0].t !== 'cmp') throw new Error('IF needs (a > b, then, else)');
+          const c = n.args[0], l = low(c.l), r = low(c.r);
+          const g = c.op[0] === '>' ? B('-', l, r) : B('-', r, l);   // condition holds when g > 0
+          const a = low(n.args[1]), b = low(n.args[2]), eg = gt => evalAst(g, gt);
+          const gp = newAux('gp', 0, Infinity, gt => Math.max(eg(gt), 0), 'IF condition, positive part');
+          const gn = newAux('gn', 0, Infinity, gt => Math.max(-eg(gt), 0), 'IF condition, negative part');
+          const lam = newAux('lam', 0, 1, gt => eg(gt) > 0 ? 1 : 0, 'IF switch (1 = then)');
+          ctx.eqs.push({ kind: 'equality', lhs: g, rhs: B('-', R(gp), R(gn)), what: 'IF' });
+          ctx.eqs.push({ kind: 'comp', u: R(gp), v: B('-', N(1), R(lam)), what: 'IF' });
+          ctx.eqs.push({ kind: 'comp', u: R(gn), v: R(lam), what: 'IF' });
+          return B('+', b, B('*', R(lam), B('-', a, b)));
+        }
+        if (n.name === 'MIN' || n.name === 'MAX' || n.name === 'ABS') {
+          const flat = [];
+          for (const a of n.args) { if (a.t === 'range') expandRange(a.a, a.b).forEach(k2 => flat.push(R(k2))); else flat.push(low(a)); }
+          if (!flat.length) throw new Error(`${n.name} needs arguments`);
+          if (n.name !== 'ABS') return flat.reduce((a, b) => minmax(n.name, a, b));
+          const x = flat[0], ex = g => evalAst(x, g);
+          const pp = newAux('p', 0, Infinity, g => Math.max(ex(g), 0), 'ABS positive part');
+          const pn = newAux('m', 0, Infinity, g => Math.max(-ex(g), 0), 'ABS negative part');
+          ctx.eqs.push({ kind: 'equality', lhs: x, rhs: B('-', R(pp), R(pn)), what: 'ABS' });
+          ctx.eqs.push({ kind: 'comp', u: R(pp), v: R(pn), what: 'ABS' });
+          return B('+', R(pp), R(pn));
+        }
+        return { ...n, args: n.args.map(a => a.t === 'range' ? a : low(a)) };
+      }
+    }
+  }
+  const out = asts.map(low);
+  return { out, aux: ctx.aux, eqs: ctx.eqs };
+}
+
 // ============================================================ state
-let sheet = {};          // key -> {input, value, fixed}
-let lastMatch = {};      // eqId -> varKey (for stable re-matching)
+let sheet = {};          // key -> {name, value, formula, fixed}
+let lastMatch = {};      // eqId -> varKey (stable re-matching)
+let auxVals = {};        // hidden lowering variables (re-initialised every solve)
 let model = null;
-let sel = 'B4';
+let sel = { k: 'A4', f: 'value' };
 let undoStack = [];
+let lastNL = '';
 
 const DEMO = {
-  A1: 'Pipe sizing + heater — implicit sheet demo',
-  A3: 'PIPE', C3: 'units', D3: 'notes',
-  A4: 'Mass flow', B4: 2, C4: 'kg/s',
-  A5: 'Density', B5: 1000, C5: 'kg/m³',
-  A6: 'Viscosity', B6: 0.001, C6: 'Pa·s',
-  A7: 'Roughness', B7: 0.000045, C7: 'm',
-  A8: 'Length', B8: 100, C8: 'm',
-  A9: 'Diameter', B9: 0.05, C9: 'm',
-  A10: 'Area', B10: '=PI()*B9^2/4', C10: 'm²',
-  A11: 'Velocity', B11: '=B4/(B5*B10)', C11: 'm/s',
-  A12: 'Reynolds', B12: '=B5*B11*B9/B6', C12: '–',
-  A13: 'Friction factor', B13: ['=(-2*LOG10(B7/(3.7*B9)+2.51/(B12*SQRT(B13))))^(-2)', 0.02], C13: '–', D13: 'Colebrook: refers to itself. Fine here.',
-  A14: 'Pressure drop', B14: '=B13*(B8/B9)*B5*B11^2/2', C14: 'Pa', D14: '← type 50000 here, then free B9 (Diameter)',
-  A16: 'HEATER',
-  A17: 'Heat capacity', B17: 4180, C17: 'J/(kg·K)',
-  A18: 'Inlet temp', B18: 20, C18: '°C',
-  A19: 'Duty', B19: 250000, C19: 'W',
-  A20: 'Outlet temp', B20: '=B18+B19/(B4*B17)', C20: '°C', D20: '← type 60 here; try freeing B19 vs B4',
-  A22: 'Try: =B11 == 1.5 in an empty cell adds a pure constraint (no home variable).',
+  A1: { name: 'Pipe · heater · overflow tank (implicit sheet demo)' },
+  A3: { name: 'PIPE' },
+  A4: { name: 'mdot  mass flow, kg/s', value: 2 },
+  A5: { name: 'rho  density, kg/m³', value: 1000 },
+  A6: { name: 'mu  viscosity, Pa·s', value: 0.001 },
+  A7: { name: 'eps  roughness, m', value: 0.000045 },
+  A8: { name: 'L  length, m', value: 100 },
+  A9: { name: 'D  diameter, m', value: 0.05 },
+  A10: { name: 'Ax  area, m²', formula: 'PI()*@D^2/4' },
+  A11: { name: 'v  velocity, m/s', formula: '@mdot/(@rho*@Ax)' },
+  A12: { name: 'Re  Reynolds', formula: '@rho*@v*@D/@mu' },
+  A13: { name: 'f  friction factor', formula: '(-2*LOG10(@eps/(3.7*@D) + 2.51/(@Re*SQRT(@f))))^(-2)', value: 0.02, free: true },
+  A14: { name: 'dP  pressure drop, Pa', formula: '@f*(@L/@D)*@rho*@v^2/2' },
+  A16: { name: 'Try: type 50000 as dP, then free D.' },
+  A17: { name: 'f refers to itself (Colebrook): fine here.' },
+  B3: { name: 'HEATER' },
+  B4: { name: 'cp  J/(kg·K)', value: 4180 },
+  B5: { name: 'T_in  °C', value: 20 },
+  B6: { name: 'Q  duty, W', value: 250000 },
+  B7: { name: 'T_out  °C', formula: '@T_in + @Q/(A4*@cp)' },
+  B9: { name: 'Try: type 60 as T_out.' },
+  B10: { name: 'A4 above is an address reference.' },
+  C3: { name: 'OVERFLOW TANK' },
+  C4: { name: 'q_in  kg/s', value: 5 },
+  C5: { name: 'q_cap  kg/s', value: 3 },
+  C6: { name: 'q_out  kg/s', formula: 'MIN(@q_in, @q_cap)' },
+  C7: { name: 'q_over  kg/s', formula: '@q_in - @q_out' },
+  C9: { name: 'MIN becomes a ⊥ pair (POUNCE).' },
+  C10: { name: 'Try: type 1 as q_over, free q_in.' },
 };
 function loadDemo() {
-  sheet = {}; lastMatch = {};
-  for (const [k, v] of Object.entries(DEMO)) {
-    if (typeof v === 'number') sheet[k] = { input: String(v), value: v, fixed: true };
-    else if (Array.isArray(v)) sheet[k] = { input: v[0], value: v[1], fixed: false };
-    else if (v.startsWith('=')) sheet[k] = { input: v, value: null, fixed: false };
-    else sheet[k] = { input: v };
+  sheet = {}; lastMatch = {}; auxVals = {};
+  for (const [k, d] of Object.entries(DEMO)) {
+    const c = { name: d.name };
+    if (d.formula) { c.formula = d.formula; c.fixed = false; if (d.value != null) c.value = d.value; }
+    else if (d.value != null) { c.value = d.value; c.fixed = true; }
+    sheet[k] = c;
   }
 }
-function save() { try { localStorage.setItem('implicit-sheet-v1', JSON.stringify({ sheet, lastMatch })); } catch (e) { } }
+const STORE = 'implicit-sheet-v2';
+function save() { try { localStorage.setItem(STORE, JSON.stringify({ sheet, lastMatch, mode: $('mode').value })); } catch (e) { } }
 function load() {
-  try { const s = JSON.parse(localStorage.getItem('implicit-sheet-v1')); if (s && s.sheet) { sheet = s.sheet; lastMatch = s.lastMatch || {}; return true; } } catch (e) { }
+  try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && s.sheet) { sheet = s.sheet; lastMatch = s.lastMatch || {}; if (s.mode) $('mode').value = s.mode; return true; } } catch (e) { }
   return false;
 }
 function pushUndo() { undoStack.push(JSON.stringify(sheet)); if (undoStack.length > 200) undoStack.shift(); }
 function undo() { if (!undoStack.length) return; sheet = JSON.parse(undoStack.pop()); refresh(); }
 
 // ============================================================ structural analysis
-function classify(k) {
-  const c = sheet[k]; if (!c) return null;
-  const s = (c.input ?? '').trim(); if (!s) return null;
-  if (s[0] === '=') {
-    const p = parseCached(s.slice(1));
-    if (p.err) return { kind: 'error', msg: p.err };
-    if (p.ast.t === 'eq') return { kind: 'constraint', lhs: p.ast.lhs, rhs: p.ast.rhs, src: s.slice(1) };
-    return { kind: 'formula', ast: p.ast, src: s.slice(1) };
+function kindOf(c) {
+  if (!c) return null;
+  if (c.formula && c.formula.trim()) {
+    const p = parseCached(c.formula.trim());
+    if (p.err) return 'error';
+    return p.ast.t === 'eq' ? 'constraint' : 'formula';
   }
-  if (NUM_RE.test(s)) return { kind: 'number' };
-  return { kind: 'text' };
+  if (finite(c.value)) return 'number';
+  if (c.name && c.name.trim()) return 'label';
+  return null;
 }
-const isVarKind = n => n && (n.kind === 'number' || n.kind === 'formula') && !n.err;
+const isVarKind = n => n && (n.kind === 'number' || n.kind === 'formula');
+const isUnknownKind = n => isVarKind(n) || (n && n.kind === 'aux');
 
 function buildModel(fixedOverride, dry) {
-  const nodes = {};
-  for (const k in sheet) { const n = classify(k); if (n) nodes[k] = n; }
-  const isFixed = k => (fixedOverride && k in fixedOverride) ? fixedOverride[k] : !!sheet[k].fixed;
   const warnings = new Set();
-
-  // equations: one per formula cell (home = that cell) or constraint cell (no home)
-  const eqs = [];
-  for (const k of Object.keys(nodes).sort(cellOrder)) {
+  // names: the first word of the name field of every value/formula cell
+  const names = new Map(), dupNames = new Set(), handles = {};
+  for (const k of Object.keys(sheet).sort(cellOrder)) {
+    const c = sheet[k], kd = kindOf(c);
+    if (!kd || kd === 'label') continue;
+    const h = handleOf(c.name); if (!h) continue;
+    handles[k] = h;
+    if (names.has(h)) { dupNames.add(h); warnings.add(`Name @${h} is used by ${names.get(h)} and ${k}; ${names.get(h)} wins`); }
+    else names.set(h, k);
+  }
+  const nodes = {};
+  for (const k of Object.keys(sheet)) {
+    const c = sheet[k], kd = kindOf(c);
+    if (!kd) continue;
+    if (kd === 'label' || kd === 'number') { nodes[k] = { kind: kd }; continue; }
+    const src = c.formula.trim(), p = parseCached(src);
+    if (p.err) { nodes[k] = { kind: 'error', msg: p.err }; continue; }
+    try {
+      if (kd === 'formula') {
+        const disp = resolve(p.ast, names), lw = lowerCell(k, [disp]);
+        nodes[k] = { kind: 'formula', src, disp, ast: lw.out[0], aux: lw.aux, auxEqs: lw.eqs };
+      } else {
+        const dl = resolve(p.ast.lhs, names), dr = resolve(p.ast.rhs, names), lw = lowerCell(k, [dl, dr]);
+        nodes[k] = { kind: 'constraint', src, dispL: dl, dispR: dr, lhs: lw.out[0], rhs: lw.out[1], aux: lw.aux, auxEqs: lw.eqs };
+      }
+    } catch (e) { nodes[k] = { kind: 'error', msg: e.message }; }
+  }
+  const cellKeys = Object.keys(nodes).sort(cellOrder);
+  const eqRefSets = n => {
+    const own = new Set();
+    if (n.kind === 'formula') refsOf(n.ast, own); else { refsOf(n.lhs, own); refsOf(n.rhs, own); }
+    const aux = n.auxEqs.map(ae => { const s = new Set(); if (ae.kind === 'comp') { refsOf(ae.u, s); refsOf(ae.v, s); } else { refsOf(ae.lhs, s); refsOf(ae.rhs, s); } return s; });
+    return { own, aux };
+  };
+  for (const k of cellKeys) { const n = nodes[k]; if (n.aux) n.aux.forEach(a => nodes[a.key] = { kind: 'aux', meta: a, owner: k }); }
+  for (const k of cellKeys) {
     const n = nodes[k];
     if (n.kind !== 'formula' && n.kind !== 'constraint') continue;
-    const refs = new Set();
-    if (n.kind === 'formula') refsOf(n.ast, refs); else { refsOf(n.lhs, refs); refsOf(n.rhs, refs); }
-    for (const r of refs) {
+    const { own, aux } = eqRefSets(n);
+    for (const set of [own, ...aux]) for (const r of set) {
       const rn = nodes[r];
       if (!rn) warnings.add(`${k} refers to empty ${r} (treated as 0)`);
-      else if (!(rn.kind === 'number' || rn.kind === 'formula')) n.err = `refers to ${rn.kind} cell ${r}`;
+      else if (!isUnknownKind(rn)) n.err = `refers to ${rn.kind} cell ${r}`;
     }
+    if (n.err) n.aux.forEach(a => delete nodes[a.key]);
   }
-  // a formula that refers to a bad cell is excluded, and so is its variable
-  const freeVars = Object.keys(nodes).filter(k => isVarKind(nodes[k]) && !isFixed(k)).sort(cellOrder);
+  const isFixed = k => (fixedOverride && k in fixedOverride) ? fixedOverride[k] : !!sheet[k].fixed;
+  const freeVars = Object.keys(nodes).filter(k => nodes[k].kind === 'aux' || (isVarKind(nodes[k]) && !isFixed(k))).sort(cellOrder);
   const vIdx = new Map(freeVars.map((k, i) => [k, i]));
-  for (const k of Object.keys(nodes).sort(cellOrder)) {
+  const eqs = [];
+  const addEq = (id, kind, node, refSet, home, owner) => {
+    const inc = new Set(refSet); if (home) inc.add(home);
+    eqs.push({ id, kind, node, home, owner, refs: [...refSet], inc: [...inc], adj: [...inc].filter(r => vIdx.has(r)).map(r => vIdx.get(r)) });
+  };
+  for (const k of cellKeys) {
     const n = nodes[k];
     if ((n.kind !== 'formula' && n.kind !== 'constraint') || n.err) continue;
-    const refs = new Set();
-    if (n.kind === 'formula') refsOf(n.ast, refs); else { refsOf(n.lhs, refs); refsOf(n.rhs, refs); }
-    const inc = new Set(refs); if (n.kind === 'formula') inc.add(k);
-    const adj = [...inc].filter(r => vIdx.has(r)).map(r => vIdx.get(r));
-    eqs.push({ id: k, kind: n.kind, home: n.kind === 'formula' ? k : null, node: n, refs: [...refs], inc: [...inc], adj });
+    const { own, aux } = eqRefSets(n);
+    addEq(k, n.kind, n, own, n.kind === 'formula' ? k : null, k);
+    n.auxEqs.forEach((ae, i) => addEq(`${k}~${i + 1}`, ae.kind, ae, aux[i], null, k));
   }
   const E = eqs.length, V = freeVars.length;
   const eqIndex = new Map(eqs.map((q, e) => [q.id, e]));
@@ -357,7 +509,7 @@ function buildModel(fixedOverride, dry) {
   const matchE = Array(E).fill(-1), matchV = Array(V).fill(-1);
   const pair = (e, v) => { matchE[e] = v; matchV[v] = e; };
   eqs.forEach((q, e) => { if (q.home && vIdx.has(q.home)) pair(e, vIdx.get(q.home)); });
-  eqs.forEach((q, e) => {   // then where it was last time (stability across edits)
+  eqs.forEach((q, e) => {
     if (matchE[e] >= 0) return;
     const pv = lastMatch[q.id];
     if (pv && vIdx.has(pv)) { const v = vIdx.get(pv); if (matchV[v] < 0 && q.adj.includes(v)) pair(e, v); }
@@ -391,7 +543,7 @@ function buildModel(fixedOverride, dry) {
     }
   }
 
-  // ---- block triangularisation (Tarjan SCC on matched equations; output order = solve order)
+  // ---- block triangularisation (Tarjan SCC; emission order = solve order)
   const blocks = [], idx = Array(E).fill(-1), low = Array(E).fill(0), on = Array(E).fill(false), stack = [];
   let counter = 0;
   const strong = e => {
@@ -406,7 +558,7 @@ function buildModel(fixedOverride, dry) {
       const comp = []; let w;
       do { w = stack.pop(); on[w] = false; comp.push(w); } while (w !== e);
       comp.sort((a, b) => cellOrder(freeVars[matchE[a]], freeVars[matchE[b]]));
-      blocks.push({ eqs: comp, vars: comp.map(x => matchE[x]), part: eqPart[comp[0]] });
+      blocks.push({ eqs: comp, vars: comp.map(x => matchE[x]), hasComp: comp.some(x => eqs[x].kind === 'comp') });
     }
   };
   for (let e = 0; e < E; e++) if (matchE[e] >= 0 && idx[e] < 0) strong(e);
@@ -415,36 +567,43 @@ function buildModel(fixedOverride, dry) {
 
   const unmatchedEqs = [...Array(E).keys()].filter(e => matchE[e] < 0);
   const unmatchedVars = [...Array(V).keys()].filter(v => matchV[v] < 0);
-  const nVars = Object.keys(nodes).filter(k => isVarKind(nodes[k])).length;
+  const nVars = cellKeys.filter(k => isVarKind(nodes[k])).length;
+  const nAux = freeVars.filter(isAux).length;
 
   if (!dry) { lastMatch = {}; eqs.forEach((q, e) => { if (matchE[e] >= 0) lastMatch[q.id] = freeVars[matchE[e]]; }); }
-  return { nodes, freeVars, vIdx, eqs, eqIndex, varAdj, matchE, matchV, eqPart, varPart, blocks, blockOfEq,
-           unmatchedEqs, unmatchedVars, nVars, warnings: [...warnings], blockStatus: [], resid: [] };
+  return { nodes, names, handles, dupNames, freeVars, vIdx, eqs, eqIndex, varAdj, matchE, matchV, eqPart, varPart, blocks, blockOfEq,
+           unmatchedEqs, unmatchedVars, nVars, nAux, warnings: [...warnings], blockStatus: [], resid: [] };
 }
 
-// fixed vars touching an over-determined equation: freeing any one of them removes one excess
-// equation (there is an alternating path from an unmatched equation to it, so the matching grows).
+// fixed cells touching an over-determined equation: freeing any one removes one excess equation
 function overCandidates(M) {
   const s = new Set();
-  M.eqs.forEach((q, e) => { if (M.eqPart[e] === 'over') q.inc.forEach(k => { if (isVarKind(M.nodes[k]) && sheet[k].fixed) s.add(k); }); });
+  M.eqs.forEach((q, e) => { if (M.eqPart[e] === 'over') q.inc.forEach(k => { if (isVarKind(M.nodes[k]) && sheet[k] && sheet[k].fixed) s.add(k); }); });
   return [...s].sort(cellOrder);
 }
-// free vars in the under-determined part: fixing any one removes one degree of freedom
-function underCandidates(M) { return M.freeVars.filter((k, v) => M.varPart[v] === 'under'); }
+// free cells in the under-determined part: fixing any one removes one degree of freedom
+function underCandidates(M) { return M.freeVars.filter((k, v) => M.varPart[v] === 'under' && !isAux(k)); }
 
 // ============================================================ numerics
+const getVal = k => isAux(k) ? auxVals[k] : sheet[k].value;
+const setVal = (k, v) => { if (isAux(k)) auxVals[k] = v; else sheet[k].value = v; };
 function makeGetter(M, ov) {
   return k => {
     if (ov && k in ov) return ov[k];
     const n = M.nodes[k];
     if (!n) return 0;
-    if (isVarKind(n)) { const v = sheet[k].value; return (v == null) ? NaN : v; }
+    if (n.kind === 'aux') return auxVals[k] ?? NaN;
+    if (isVarKind(n)) { const v = sheet[k].value; return finite(v) ? v : NaN; }
     return NaN;
   };
 }
+// returns [a, b]; the equation is a = b. A complementarity pair u ⊥ v uses the
+// Fischer–Burmeister form u + v = sqrt(u² + v²), which holds iff u ≥ 0, v ≥ 0, u·v = 0.
 function evalEq(q, get) {
-  if (q.kind === 'formula') return [get(q.home), evalAst(q.node.ast, get)];
-  return [evalAst(q.node.lhs, get), evalAst(q.node.rhs, get)];
+  const n = q.node;
+  if (q.kind === 'formula') return [get(q.home), evalAst(n.ast, get)];
+  if (q.kind === 'comp') { const u = evalAst(n.u, get), v = evalAst(n.v, get); return [u + v, Math.sqrt(u * u + v * v + 1e-24)]; }
+  return [evalAst(n.lhs, get), evalAst(n.rhs, get)];
 }
 function linsolve(A, b) {
   const n = b.length; A = A.map(r => r.slice()); b = b.slice();
@@ -458,18 +617,19 @@ function linsolve(A, b) {
   for (let i = n - 1; i >= 0; i--) { let s = b[i]; for (let c = i + 1; c < n; c++) s -= A[i][c] * x[c]; x[i] = s / A[i][i]; }
   return x;
 }
-function solveBlock(M, blk) {
-  const keys = blk.vars.map(v => M.freeVars[v]), eqs = blk.eqs.map(e => M.eqs[e]), n = keys.length;
-  let x = keys.map(k => sheet[k].value);
+function solveNewton(M, eqIdxs, keys) {
+  const eqs = eqIdxs.map(e => M.eqs[e]), n = keys.length;
+  let x = keys.map(getVal);
   const ov = {};
   const raw = x => { keys.forEach((k, i) => ov[k] = x[i]); const g = makeGetter(M, ov); return eqs.map(q => evalEq(q, g)); };
   const F = (x, sc) => raw(x).map(([a, b], i) => (a - b) / sc[i]);
   const nrm = r => r.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
   let it = 0, norm = Infinity;
+  const finish = (ok, msg) => { keys.forEach((k, i) => setVal(k, x[i])); return { ok, iters: it, msg, solver: 'newton' }; };
   for (; it <= 100; it++) {
     const sc = raw(x).map(([a, b]) => { const s = Math.max(Math.abs(a), Math.abs(b)); return isFinite(s) && s > 1e-300 ? s : 1; });
     const r = F(x, sc); norm = nrm(r);
-    if (!isFinite(norm)) return finish(false, 'residual not finite at current point');
+    if (!isFinite(norm)) return finish(false, 'residual not finite');
     if (norm < 1e-11) return finish(true);
     const J = Array.from({ length: n }, () => Array(n).fill(0));
     for (let j = 0; j < n; j++) {
@@ -487,136 +647,421 @@ function solveBlock(M, blk) {
     if (!accepted) return finish(false, 'line search stalled');
   }
   return finish(false, 'iteration limit');
-  function finish(ok, msg) { keys.forEach((k, i) => sheet[k].value = x[i]); return { ok, iters: it, norm, msg }; }
+}
+// hidden variables start consistent with the current point (so the active branch is the obvious one)
+function initAux(M, keys) {
+  for (const k of keys.filter(isAux).sort(cellOrder)) {
+    const meta = M.nodes[k].meta, v = meta.init(makeGetter(M));
+    auxVals[k] = finite(v) ? v : 0;
+  }
+}
+function scaledResidual(M, e, g) {
+  const [a, b] = evalEq(M.eqs[e], g), s = Math.max(Math.abs(a), Math.abs(b));
+  return (a - b) / (isFinite(s) && s > 1e-300 ? s : 1);
 }
 function computeResiduals(M) {
   const g = makeGetter(M);
-  M.resid = M.eqs.map(q => { const [a, b] = evalEq(q, g); const s = Math.max(Math.abs(a), Math.abs(b)); return { a, b, r: (a - b) / (isFinite(s) && s > 1e-300 ? s : 1) }; });
+  M.resid = M.eqs.map((q, e) => { const [a, b] = evalEq(q, g); return { a, b, r: scaledResidual(M, e, g) }; });
 }
-function runSolve() {
+
+// ============================================================ AMPL .nl export
+// Square system → NLP for POUNCE. Fixed cells and variables outside the block are inlined as
+// constants. The WebAssembly build refuses declared complementarity pairs, so each u ⊥ v is
+// written as bounds u, v ≥ 0 plus a penalty objective Σ u·v (minimised to zero at a solution).
+const NL_UNARY = { SQRT: 'o39', EXP: 'o44', LN: 'o43', LOG10: 'o42', SIN: 'o41', COS: 'o46', TAN: 'o38', ASIN: 'o51', ACOS: 'o53', ATAN: 'o49' };
+const NL_BIN = { '+': 'o0', '-': 'o1', '*': 'o2', '/': 'o3', '^': 'o5' };
+function writeNL(M, eqIdxs, keys) {
+  const vi = new Map(keys.map((k, i) => [k, i])), get = makeGetter(M);
+  const num = v => { if (!finite(v)) throw new Error('non-finite constant'); return 'n' + String(v); };
+  function ex(n, out, used) {
+    switch (n.t) {
+      case 'num': out.push(num(n.v)); return;
+      case 'ref': {
+        if (vi.has(n.r)) { const i = vi.get(n.r); out.push('v' + i); used.add(i); return; }
+        const v = get(n.r); if (!finite(v)) throw new Error(`${n.r} has no value`); out.push(num(v)); return;
+      }
+      case 'neg': out.push('o16'); ex(n.x, out, used); return;
+      case 'bin': out.push(NL_BIN[n.op]); ex(n.l, out, used); ex(n.r, out, used); return;
+      case 'fn': {
+        const nm = n.name;
+        if (NL_UNARY[nm]) { out.push(NL_UNARY[nm]); ex(n.args[0], out, used); return; }
+        if (nm === 'PI') { out.push(num(Math.PI)); return; }
+        if (nm === 'POWER') { out.push('o5'); ex(n.args[0], out, used); ex(n.args[1], out, used); return; }
+        if (nm === 'LOG') {
+          if (n.args.length === 1) { out.push('o42'); ex(n.args[0], out, used); return; }
+          out.push('o3', 'o43'); ex(n.args[0], out, used); out.push('o43'); ex(n.args[1], out, used); return;
+        }
+        if (nm === 'SUM' || nm === 'AVERAGE') {
+          const items = [];
+          for (const a of n.args) { if (a.t === 'range') expandRange(a.a, a.b).forEach(k => items.push(R(k))); else items.push(a); }
+          if (nm === 'AVERAGE') out.push('o3');
+          if (!items.length) out.push('n0');
+          for (let i = 1; i < items.length; i++) out.push('o0');
+          items.forEach(a => ex(a, out, used));
+          if (nm === 'AVERAGE') out.push(num(Math.max(items.length, 1)));
+          return;
+        }
+        throw new Error(`${nm} cannot be exported`);
+      }
+      default: throw new Error(`cannot export ${n.t}`);
+    }
+  }
+  const cons = [], comps = [];
+  for (const e of eqIdxs) {
+    const q = M.eqs[e];
+    if (q.kind === 'comp') { comps.push(q); continue; }
+    const out = [], used = new Set();
+    out.push('o1');
+    if (q.kind === 'formula') { ex(R(q.home), out, used); ex(q.node.ast, out, used); }
+    else { ex(q.node.lhs, out, used); ex(q.node.rhs, out, used); }
+    cons.push({ out, used: [...used].sort((a, b) => a - b) });
+  }
+  const n = keys.length, m = cons.length, hasObj = comps.length > 0;
+  const obj = [], objUsed = new Set();
+  if (hasObj) {
+    for (let i = 1; i < comps.length; i++) obj.push('o0');
+    for (const q of comps) { obj.push('o2'); ex(q.node.u, obj, objUsed); ex(q.node.v, obj, objUsed); }
+  } else obj.push('n0');
+  const nzJ = cons.reduce((s, c) => s + c.used.length, 0), gList = [...objUsed].sort((a, b) => a - b);
+  const L = [];
+  L.push('g3 1 1 0\t# implicit sheet');
+  L.push(` ${n} ${m} 1 0 ${m}\t# vars, constraints, objectives, ranges, eqns`);
+  L.push(` ${m} ${hasObj ? 1 : 0}\t# nonlinear constraints, objectives`);
+  L.push(' 0 0\t# network constraints');
+  L.push(` ${n} ${hasObj ? n : 0} ${hasObj ? n : 0}\t# nonlinear vars in constraints, objectives, both`);
+  L.push(' 0 0 0 1\t# linear network vars; functions; arith, flags');
+  L.push(' 0 0 0 0 0\t# discrete vars');
+  L.push(` ${nzJ} ${gList.length}\t# nonzeros in Jacobian, gradients`);
+  L.push(' 0 0\t# max name lengths');
+  L.push(' 0 0 0 0 0\t# common exprs');
+  cons.forEach((c, i) => { L.push(`C${i}`); L.push(...c.out); });
+  L.push('O0 0'); L.push(...obj);
+  L.push(`x${n}`); keys.forEach((k, i) => { const v = getVal(k); L.push(`${i} ${finite(v) ? v : 1}`); });
+  if (m) { L.push('r'); cons.forEach(() => L.push('4 0')); }
+  L.push('b');
+  keys.forEach(k => {
+    const meta = isAux(k) ? M.nodes[k].meta : null;
+    if (!meta) L.push('3');
+    else if (meta.hi === Infinity) L.push(`2 ${meta.lo}`);
+    else L.push(`0 ${meta.lo} ${meta.hi}`);
+  });
+  if (n > 1) {
+    const colCount = Array(n).fill(0);
+    cons.forEach(c => c.used.forEach(j => colCount[j]++));
+    L.push(`k${n - 1}`);
+    let acc = 0; for (let j = 0; j < n - 1; j++) { acc += colCount[j]; L.push(String(acc)); }
+  }
+  cons.forEach((c, i) => { L.push(`J${i} ${c.used.length}`); c.used.forEach(j => L.push(`${j} 0`)); });
+  if (gList.length) { L.push(`G0 ${gList.length}`); gList.forEach(j => L.push(`${j} 0`)); }
+  return L.join('\n') + '\n';
+}
+
+// ============================================================ POUNCE (WebAssembly) host
+const pounce = { state: 'idle', exports: null, src: '', msg: '', lastResult: null };
+function makeWasi() {
+  let mem = null; const dec = new TextDecoder();
+  const dv = () => new DataView(mem.buffer);
+  const known = {
+    fd_write(fd, iovs, n, nw) {
+      const v = dv(); let w = 0, text = '';
+      for (let i = 0; i < n; i++) { const p = v.getUint32(iovs + i * 8, true), l = v.getUint32(iovs + i * 8 + 4, true); if (l) text += dec.decode(new Uint8Array(mem.buffer, p, l)); w += l; }
+      v.setUint32(nw, w, true); if (text) console.debug('[pounce]', text); return 0;
+    },
+    clock_time_get(id, _p, out) { const ms = id === 0 ? performance.timeOrigin + performance.now() : performance.now(); dv().setBigUint64(out, BigInt(Math.round(ms * 1e6)), true); return 0; },
+    clock_res_get(_id, out) { dv().setBigUint64(out, 1000n, true); return 0; },
+    random_get(b, l) { const a = new Uint8Array(mem.buffer, b, l); for (let o = 0; o < l; o += 65536) crypto.getRandomValues(a.subarray(o, Math.min(l, o + 65536))); return 0; },
+    environ_sizes_get(c, s) { dv().setUint32(c, 0, true); dv().setUint32(s, 0, true); return 0; },
+    args_sizes_get(c, s) { dv().setUint32(c, 0, true); dv().setUint32(s, 0, true); return 0; },
+    environ_get: () => 0, args_get: () => 0, sched_yield: () => 0,
+    proc_exit(code) { throw new Error(`pounce exited (${code})`); },
+  };
+  // everything else (filesystem calls) is unreachable on this path: answer ENOSYS
+  const wasi = new Proxy(known, { get: (t, p) => p in t ? t[p] : () => 52 });
+  const host = new Proxy({}, { get: () => () => 0 });   // pounce.iterate callback: never stop
+  return { imports: { wasi_snapshot_preview1: wasi, pounce: host }, bind(inst) { mem = inst.exports.memory; if (inst.exports._initialize) inst.exports._initialize(); } };
+}
+async function loadPounce() {
+  if (pounce.state === 'loading' || pounce.state === 'ready') return;
+  pounce.state = 'loading'; renderPounceStatus();
+  let lastErr = 'not found';
+  for (const url of POUNCE_URLS) {
+    try {
+      const res = await fetch(new URL(url, location.href));
+      if (!res.ok) { lastErr = `${url}: HTTP ${res.status}`; continue; }
+      const bytes = await res.arrayBuffer(), wasi = makeWasi();
+      const { instance } = await WebAssembly.instantiate(bytes, wasi.imports);
+      wasi.bind(instance);
+      pounce.exports = instance.exports; pounce.state = 'ready'; pounce.src = url;
+      refresh();
+      return;
+    } catch (e) { lastErr = `${url}: ${e.message}`; }
+  }
+  pounce.state = 'failed'; pounce.msg = lastErr; renderPounceStatus(); render();
+}
+function pounceCall(fn, strings) {
+  const X = pounce.exports, enc = new TextEncoder(), args = [];
+  try {
+    for (const s of strings) {
+      if (!s) { args.push([0, 0]); continue; }
+      const b = enc.encode(s), p = X.pounce_alloc(b.length);
+      new Uint8Array(X.memory.buffer, p, b.length).set(b); args.push([p, b.length]);
+    }
+    const ptr = X[fn](...args.flat());
+    if (!ptr) return { error: 'no payload' };
+    const len = new DataView(X.memory.buffer).getUint32(ptr, true);
+    const text = new TextDecoder().decode(new Uint8Array(X.memory.buffer, ptr + 4, len));
+    X.pounce_free_payload(ptr);
+    return JSON.parse(text);
+  } catch (e) { return { error: e.message }; }
+  finally { for (const [p, l] of args) if (p) X.pounce_dealloc(p, l); }
+}
+function solvePounce(M, eqIdxs, keys) {
   const t0 = performance.now();
-  for (const k of model.freeVars) { const c = sheet[k]; if (c.value == null || !isFinite(c.value)) c.value = 1; }
-  model.blockStatus = model.blocks.map(b => solveBlock(model, b));
-  computeResiduals(model);
-  model.solved = true; model.solveMs = performance.now() - t0;
+  let nl;
+  try { nl = writeNL(M, eqIdxs, keys); } catch (e) { return { ok: false, solver: 'pounce', msg: 'export failed: ' + e.message }; }
+  lastNL = nl;
+  const sum = pounceCall('pounce_load', [nl, '', '']);
+  if (sum.error) return { ok: false, solver: 'pounce', msg: sum.error };
+  const r = pounceCall('pounce_solve', [POUNCE_OPTS]);
+  pounce.lastResult = r;
+  if (r.error) return { ok: false, solver: 'pounce', msg: r.error };
+  if (Array.isArray(r.x) && r.x.length === keys.length) keys.forEach((k, i) => setVal(k, r.x[i]));
+  // An interior-point solution sits ~1e-8 off the bounds. Polish it with Newton on the
+  // Fischer–Burmeister system, which is exact; keep POUNCE's point if the polish fails.
+  if (r.success) {
+    const pt = keys.map(getVal), pol = solveNewton(M, eqIdxs, keys);
+    if (!pol.ok || keys.some(k => isAux(k) && getVal(k) < -1e-9)) keys.forEach((k, i) => setVal(k, pt[i]));
+  }
+  keys.forEach(k => { if (isAux(k) && getVal(k) < 0) setVal(k, 0); });   // round-off below a bound
+  // trust but verify: check every equation (and pair) with our own evaluator
+  const g = makeGetter(M);
+  const worst = eqIdxs.reduce((w, e) => Math.max(w, Math.abs(scaledResidual(M, e, g))), 0);
+  const ok = r.success && worst < 1e-6;
+  return { ok, solver: 'pounce', iters: r.iterations, ms: performance.now() - t0,
+           msg: ok ? r.status : r.success ? `${r.status}, but residual ${worst.toExponential(1)}` : r.status };
+}
+
+// ============================================================ solve driver
+function runSolve() {
+  const M = model, t0 = performance.now(), mode = $('mode').value;
+  for (const k of M.freeVars) if (!isAux(k)) { const c = sheet[k]; if (!finite(c.value)) c.value = 1; }
+  const ready = pounce.state === 'ready';
+  const wantsPounce = mode === 'pounce' || (mode === 'auto' && M.blocks.some(b => b.hasComp));
+  if (wantsPounce && !ready) loadPounce();          // lazy: solve with Newton now, re-solve when loaded
+  M.blockStatus = []; M.whole = null;
+  if (mode === 'pounce' && ready && M.blocks.length) {
+    initAux(M, M.freeVars);
+    const eqIdx = M.blocks.flatMap(b => b.eqs), keys = M.blocks.flatMap(b => b.vars.map(v => M.freeVars[v]));
+    const st = solvePounce(M, eqIdx, keys);
+    M.whole = st; M.blockStatus = M.blocks.map(() => st);
+  } else {
+    M.blocks.forEach((b, i) => {
+      const keys = b.vars.map(v => M.freeVars[v]);
+      initAux(M, keys);
+      let st;
+      if (mode === 'auto' && b.hasComp && ready) st = solvePounce(M, b.eqs, keys);
+      else {
+        const before = keys.map(getVal);
+        st = solveNewton(M, b.eqs, keys);
+        if (!st.ok && mode === 'auto') {
+          if (ready) {
+            keys.forEach((k, j) => setVal(k, before[j]));
+            const p = solvePounce(M, b.eqs, keys);
+            st = p.ok ? { ...p, msg: 'Newton failed; POUNCE solved it' } : { ...p, msg: `Newton: ${st.msg}; POUNCE: ${p.msg}` };
+          } else loadPounce();
+        }
+      }
+      M.blockStatus[i] = st;
+    });
+  }
+  computeResiduals(M);
+  M.solved = true; M.solveMs = performance.now() - t0;
 }
 
 // ============================================================ edits
-function commit(k, text) {
+function commitField(k, f, text) {
   text = text.trim();
-  const c = sheet[k], cur = c ? displayInput(k) : '';
-  if (text === cur) return;
+  const old = sheet[k] || {}, c = { ...old };
+  if (f === 'name') { if (text) c.name = text; else delete c.name; }
+  else if (f === 'value') {
+    if (kindOf(c) === 'constraint') { toast('A constraint cell has no value: it shows whether the equation holds'); return; }
+    if (!text) { if (c.formula) c.fixed = false; else { delete c.value; delete c.fixed; } }   // clearing a spec sends the formula home
+    else if (NUM_RE.test(text)) { c.value = parseFloat(text); c.fixed = true; }
+    else { toast('Values are numbers. Put text in the name column, formulas in the formula column.'); return; }
+  } else {
+    const src = text.replace(/^=/, '').trim();
+    if (!src) { delete c.formula; if (finite(c.value)) c.fixed = true; else delete c.fixed; }
+    else { if (c.formula !== src) c.fixed = false; c.formula = src; }
+  }
+  if (JSON.stringify(c) === JSON.stringify(old)) return;
   pushUndo();
-  if (!text) delete sheet[k];
-  else if (text[0] === '=') {
-    const same = c && c.input === text;
-    sheet[k] = { input: text, value: c ? c.value : null, fixed: same ? !!c.fixed : false };
-  } else if (NUM_RE.test(text)) {
-    const n = parseFloat(text), kind = c && classify(k);
-    if (kind && kind.kind === 'formula') { c.value = n; c.fixed = true; }   // typing a number into a formula = pin it as a spec
-    else sheet[k] = { input: text, value: n, fixed: true };
-  } else sheet[k] = { input: text };
+  if (!c.name && !c.formula && !finite(c.value)) delete sheet[k]; else sheet[k] = c;
   refresh();
 }
 function togglePin(k) {
   const n = model.nodes[k]; if (!isVarKind(n)) return;
   const c = sheet[k];
-  if (!c.fixed && !(c.value != null && isFinite(c.value))) return;
+  if (!c.fixed && !finite(c.value)) return;
   pushUndo(); c.fixed = !c.fixed; refresh();
 }
-function setValue(k, n) {
-  if (!isVarKind(model.nodes[k]) || !isFinite(n)) return;
-  pushUndo(); sheet[k].value = n; if (classify(k).kind === 'number') sheet[k].input = String(n); refresh();
+function setValue(k, v) {
+  if (!isVarKind(model.nodes[k]) || !finite(v)) return;
+  pushUndo(); sheet[k].value = v; refresh();
 }
-function displayInput(k) {
+function fieldText(k, f) {
   const c = sheet[k]; if (!c) return '';
-  const n = classify(k);
-  if (n && n.kind === 'number') return c.value == null ? c.input : String(c.value);
-  return c.input ?? '';
+  if (f === 'name') return c.name || '';
+  if (f === 'value') return finite(c.value) ? String(c.value) : '';
+  return c.formula || '';
 }
 
-// ============================================================ rendering
+// ============================================================ display helpers
 const $ = id => document.getElementById(id);
 const grid = $('grid'), fx = $('fx');
-function label(k) {
-  const [c, r] = splitKey(k);
-  for (let cc = c - 1; cc >= 0; cc--) { const n = model.nodes[mk(cc, r)]; if (n && n.kind === 'text') return sheet[mk(cc, r)].input; if (n) break; }
-  return '';
+function disp(k) {
+  if (isAux(k)) return `${disp(auxOwner(k))}${k.slice(k.indexOf('.'))}`;
+  return model.handles[k] || k;
 }
-function buildGrid() {
-  let h = '<colgroup><col style="width:40px">' + COLW.map(w => `<col style="width:${w}px">`).join('') + '</colgroup><thead><tr><th class="corner"></th>';
-  for (let c = 0; c < COLS; c++) h += `<th data-col="${c}">${colName(c)}</th>`;
-  h += '</tr></thead><tbody>';
-  for (let r = 0; r < ROWS; r++) {
-    h += `<tr><th class="rh" data-row="${r}">${r + 1}</th>`;
-    for (let c = 0; c < COLS; c++) h += `<td id="c-${mk(c, r)}" data-k="${mk(c, r)}"></td>`;
-    h += '</tr>';
+function refText(k) { return model.handles[k] ? '@' + model.handles[k] : disp(k); }
+// pretty-print an AST; refFn renders each reference
+function astStr(n, refFn = refText, prec = 0) {
+  switch (n.t) {
+    case 'num': return String(+n.v.toPrecision(8));
+    case 'ref': return refFn(n.r);
+    case 'range': return `${refFn(n.a)}:${refFn(n.b)}`;
+    case 'neg': return '-' + astStr(n.x, refFn, 4);
+    case 'cmp': return `${astStr(n.l, refFn)} ${n.op} ${astStr(n.r, refFn)}`;
+    case 'fn': return `${n.name}(${n.args.map(a => astStr(a, refFn)).join(', ')})`;
+    case 'bin': {
+      const P = { '+': 1, '-': 1, '*': 2, '/': 2, '^': 3 }[n.op];
+      const right = n.op === '-' || n.op === '/' ? P + 0.5 : n.op === '^' ? P : P;
+      const s = `${astStr(n.l, refFn, n.op === '^' ? P + 0.5 : P)}${n.op === '*' || n.op === '/' || n.op === '^' ? n.op : ` ${n.op} `}${astStr(n.r, refFn, right)}`;
+      return P < prec ? `(${s})` : s;
+    }
   }
-  grid.innerHTML = h + '</tbody>';
-  grid.style.width = (40 + COLW.reduce((a, b) => a + b, 0)) + 'px';
+}
+// the equation as a user would read it, using names, never the lowered form
+function eqParts(q) {
+  const n = q.node;
+  if (q.kind === 'formula') return [R(q.home), n.disp];
+  if (q.kind === 'constraint') return [n.dispL, n.dispR];
+  if (q.kind === 'comp') return [n.u, n.v];
+  return [n.lhs, n.rhs];
+}
+function eqText(q) {
+  const [a, b] = eqParts(q), op = q.kind === 'comp' ? ' ⊥ ' : ' = ';
+  return astStr(a) + op + astStr(b);
+}
+function eqHTML(q, hot) {
+  const refFn = k => {
+    const free = model.vIdx.has(k);
+    return `\u0001${k}\u0002`;
+  };
+  const [a, b] = eqParts(q), op = q.kind === 'comp' ? ' ⊥ ' : ' = ';
+  const raw = astStr(a, refFn) + op + astStr(b, refFn);
+  return esc(raw).replace(/\u0001([^\u0002]+)\u0002/g, (m, k) => {
+    const free = model.vIdx.has(k);
+    return `<span class="r${free ? ' free' : ''}${k === hot ? ' hot' : ''}" data-k="${isAux(k) ? auxOwner(k) : k}" title="${esc(k)}${free ? ' (unknown)' : ' (fixed)'}">${esc(refText(k))}</span>`;
+  });
 }
 function blockColor(b) { return BLOCK_COLORS[b % BLOCK_COLORS.length]; }
 
-function cellView(k) {
-  const M = model, n = M.nodes[k], c = sheet[k];
-  const cls = [], style = {}; let html = '', title = '';
-  if (!n) return { cls, html, title, style };
-  if (n.kind === 'text') {
-    cls.push('text'); html = esc(c.input);
-    if (/^[A-Z][A-Z ]+$/.test(c.input)) cls.push('head');
-    if (k === 'A1') cls.push('title');
-    return { cls, html, title, style };
+// ============================================================ grid
+function buildGrid() {
+  let h = '<colgroup><col style="width:40px">';
+  for (let g = 0; g < GROUPS; g++) FIELDS.forEach(f => h += `<col style="width:${FW[f]}px">`);
+  h += '</colgroup><thead><tr><th class="corner" rowspan="2"></th>';
+  for (let g = 0; g < GROUPS; g++) h += `<th colspan="3" data-col="${g}">${colName(g)}</th>`;
+  h += '</tr><tr>';
+  for (let g = 0; g < GROUPS; g++) FIELDS.forEach(f => h += `<th data-col="${g}">${f}</th>`);
+  h += '</tr></thead><tbody>';
+  for (let r = 0; r < ROWS; r++) {
+    h += `<tr><th class="rh" data-row="${r}">${r + 1}</th>`;
+    for (let g = 0; g < GROUPS; g++) FIELDS.forEach(f => h += `<td id="${f[0]}-${mk(g, r)}" data-k="${mk(g, r)}" data-f="${f}"></td>`);
+    h += '</tr>';
   }
-  if (n.kind === 'error' || n.err) { cls.push('err'); html = '#ERR'; title = n.msg || n.err; return { cls, html, title, style }; }
+  grid.innerHTML = h + '</tbody>';
+  grid.style.width = (40 + GROUPS * (FW.name + FW.value + FW.formula)) + 'px';
+}
+
+function views(k) {
+  const M = model, c = sheet[k] || {}, n = M.nodes[k];
+  const V = { name: { cls: ['fname'], html: '', title: '', style: '' }, value: { cls: ['fval'], html: '', title: '', style: '' }, formula: { cls: ['fform'], html: '', title: '', style: '' } };
+  if (c.name) {
+    const h = handleOf(c.name);
+    if (!n || n.kind === 'label') {
+      V.name.cls.push('label'); V.name.html = esc(c.name);
+      if (/^[A-Z][A-Z &+·-]+$/.test(c.name)) V.name.cls.push('head');
+      if (k === 'A1') V.name.cls.push('title');
+    } else {
+      const desc = h ? c.name.trim().slice(h.length).trim() : c.name;
+      V.name.html = h ? `<b>${esc(h)}</b> <span class="desc">${esc(desc)}</span>` : `<span class="desc">${esc(desc)}</span>`;
+      V.name.title = h ? `@${h}` : '';
+      if (h && M.dupNames.has(h) && M.names.get(h) !== k) { V.name.cls.push('err'); V.name.title = `@${h} is already used by ${M.names.get(h)}`; }
+    }
+  }
+  if (!n || n.kind === 'label') return V;
+  if (n.kind === 'error' || n.err) {
+    V.formula.cls.push('err'); V.formula.html = esc(c.formula); V.formula.title = n.msg || n.err;
+    V.value.cls.push('err'); V.value.html = '#ERR'; V.value.title = n.msg || n.err;
+    return V;
+  }
+  if (n.aux && n.aux.length) V.formula.cls.push('nonsmooth');
   const e = M.eqIndex.get(k);
   if (n.kind === 'constraint') {
-    cls.push('con');
-    const r = M.resid[e];
-    if (!M.solved || !r) html = '≡ (unsolved)';
-    else if (Math.abs(r.r) < 1e-8) { cls.push('ok'); html = '≡ ✓ holds'; }
-    else { cls.push('bad'); html = '≡ off by ' + fmt(r.a - r.b); }
-    if (M.matchE[e] >= 0) html = `<span class="tag">ƒ→${M.freeVars[M.matchE[e]]}</span>` + html;
-    if (M.eqPart[e] === 'over') cls.push('over');
-    return { cls, html, title, style };
+    const r = M.resid[e], mv = M.matchE[e];
+    V.value.cls.push('con');
+    if (!M.solved || !r) V.value.html = '—';
+    else if (Math.abs(r.r) < 1e-8) { V.value.cls.push('ok'); V.value.html = '✓ holds'; }
+    else { V.value.cls.push('bad'); V.value.html = 'off by ' + fmt(r.a - r.b); }
+    V.formula.html = (mv >= 0 ? `<span class="tag">→${esc(disp(M.freeVars[mv]))}</span>` : `<span class="tag x">✗</span>`) + esc(c.formula);
+    if (M.eqPart[e] === 'over') { V.value.cls.push('over'); V.formula.cls.push('over'); }
+    return V;
   }
-  // a variable (number or formula)
-  cls.push('num');
-  let tag = '';
-  if (c.fixed) {
-    cls.push('fixed');
-    if (n.kind === 'formula') {
-      const mv = M.matchE[e];
-      if (mv >= 0) tag = `<span class="tag">ƒ→${M.freeVars[mv]}</span>`;
-      else { tag = `<span class="tag x">ƒ ✗</span>`; cls.push('over'); }
-    }
-  } else {
+  // a variable cell
+  V.value.cls.push('num');
+  V.value.html = `<span class="v">${fmt(c.value)}</span>`;
+  let active = null;
+  if (c.fixed) V.value.cls.push('fixed');
+  else {
     const v = M.vIdx.get(k), me = M.matchV[v];
-    if (me < 0) cls.push('under');
+    if (me < 0) V.value.cls.push('under');
     else {
-      const q = M.eqs[me];
-      if (q.id !== k) tag = `<span class="tag">ƒ←${q.id}</span>`;
+      active = me;
       const b = M.blockOfEq[me], blk = M.blocks[b];
-      if (blk.eqs.length > 1 || (q.adj.length === 1 && q.refs.includes(k))) { cls.push('loop'); style['--bc'] = blockColor(b); }
-      const bs = M.blockStatus[b]; if (bs && !bs.ok) { cls.push('fail'); title = 'Solve failed: ' + bs.msg; }
-      if (M.varPart[v] === 'over') cls.push('over');
-      if (M.varPart[v] === 'under') cls.push('under');
+      if (blk.eqs.length > 1 || M.eqs[me].refs.includes(k)) { V.value.cls.push('loop'); V.value.style = `--bc:${blockColor(b)}`; }
+      const bs = M.blockStatus[b]; if (bs && !bs.ok) { V.value.cls.push('fail'); V.value.title = 'Solve failed: ' + bs.msg; }
+      if (M.varPart[v] === 'over') V.value.cls.push('over');
+      if (M.varPart[v] === 'under') V.value.cls.push('under');
     }
   }
-  if (tag) cls.push('tagged');
-  html = tag + `<span class="v">${fmt(c.value)}</span>`;
-  return { cls, html, title, style };
+  // formula column: the equation that determines this cell is shown here in full ink;
+  // a cell's own formula that now determines something else is greyed with →target.
+  if (active != null && M.eqs[active].id !== k) {
+    const q = M.eqs[active];
+    V.formula.cls.push('moved');
+    V.formula.html = `<span class="from">${esc(disp(q.owner))} ⟹</span>${esc(eqText(q))}`;
+    V.formula.title = `Equation from ${q.owner}${q.kind !== 'formula' ? ' (lowered ' + (q.node.what || '') + ')' : ''}: ${eqText(q)}` + (n.kind === 'formula' ? `\nOwn formula (now inactive): = ${c.formula}` : '');
+  } else if (n.kind === 'formula') {
+    const mv = M.matchE[e];
+    if (active === e) V.formula.html = esc(c.formula);
+    else if (mv >= 0) { V.formula.cls.push('ghost'); V.formula.html = `<span class="tag">→${esc(disp(M.freeVars[mv]))}</span>${esc(c.formula)}`; V.formula.title = `This formula now determines ${disp(M.freeVars[mv])}`; }
+    else { V.formula.cls.push('ghost', 'over'); V.formula.html = `<span class="tag x">✗</span>${esc(c.formula)}`; V.value.cls.push('over'); V.formula.title = 'No unknown left for this equation (over-specified)'; }
+  } else if (!c.fixed && active == null) {
+    V.formula.cls.push('under'); V.formula.html = '<span class="hint">needs an equation, or fix it</span>';
+  }
+  return V;
 }
 
 function relatedCells() {
-  // precedents of the equation that determines the selected cell, and the var its own equation determines
-  const M = model, out = { prec: new Set(), target: null };
-  const n = M.nodes[sel]; if (!n) return out;
+  const M = model, out = { prec: new Set(), target: null }, k = sel.k, n = M.nodes[k];
+  if (!n) return out;
   let e = -1;
-  if (isVarKind(n) && !sheet[sel].fixed) e = M.matchV[M.vIdx.get(sel)];
-  else if (n.kind === 'constraint' && M.eqIndex.has(sel)) e = M.eqIndex.get(sel);
-  if (e >= 0) M.eqs[e].inc.forEach(k => k !== sel && out.prec.add(k));
-  const own = M.eqIndex.get(sel);
-  if (own != null && M.matchE[own] >= 0) { const t = M.freeVars[M.matchE[own]]; if (t !== sel) out.target = t; }
+  if (isVarKind(n) && !sheet[k].fixed) e = M.matchV[M.vIdx.get(k)];
+  else if (n.kind === 'constraint' && M.eqIndex.has(k)) e = M.eqIndex.get(k);
+  if (e >= 0) M.eqs[e].inc.forEach(r => { const c = isAux(r) ? auxOwner(r) : r; if (c !== k) out.prec.add(c); });
+  const own = M.eqIndex.get(k);
+  if (own != null && M.matchE[own] >= 0) { let t = M.freeVars[M.matchE[own]]; if (isAux(t)) t = auxOwner(t); if (t !== k) out.target = t; }
   return out;
 }
 
@@ -624,151 +1069,177 @@ function renderGrid() {
   const rel = relatedCells();
   const over = new Set(model.unmatchedEqs.length ? overCandidates(model) : []);
   const under = new Set(model.unmatchedVars.length ? underCandidates(model) : []);
-  const [sc, sr] = splitKey(sel);
-  grid.querySelectorAll('th[data-col]').forEach(th => th.classList.toggle('hl', +th.dataset.col === sc));
+  const [sg, sr] = splitKey(sel.k);
+  grid.querySelectorAll('th[data-col]').forEach(th => th.classList.toggle('hl', +th.dataset.col === sg));
   grid.querySelectorAll('th[data-row]').forEach(th => th.classList.toggle('hl', +th.dataset.row === sr));
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    const k = mk(c, r), td = $('c-' + k), v = cellView(k);
-    if (k === sel) v.cls.push('sel');
-    if (rel.prec.has(k)) v.cls.push('prec');
-    if (rel.target === k) v.cls.push('target');
-    if (over.has(k)) v.cls.push('cand-over');
-    if (under.has(k)) v.cls.push('cand-under');
-    td.className = v.cls.join(' ');
-    td.innerHTML = v.html;
-    td.title = v.title;
-    td.style.cssText = Object.entries(v.style).map(([a, b]) => `${a}:${b}`).join(';');
+  for (let r = 0; r < ROWS; r++) for (let g = 0; g < GROUPS; g++) {
+    const k = mk(g, r), V = views(k);
+    for (const f of FIELDS) {
+      const td = $(`${f[0]}-${k}`), v = V[f];
+      if (k === sel.k) v.cls.push(f === sel.f ? 'sel' : 'rowsel');
+      if (f === 'value') {
+        if (rel.prec.has(k)) v.cls.push('prec');
+        if (rel.target === k) v.cls.push('target');
+        if (over.has(k)) v.cls.push('cand-over');
+        if (under.has(k)) v.cls.push('cand-under');
+      }
+      td.className = v.cls.join(' ');
+      td.innerHTML = v.html;
+      td.title = v.title;
+      td.style.cssText = v.style;
+    }
   }
 }
 
-function eqHTML(q, hot) {
-  const body = q.kind === 'formula' ? `${q.home} = ${q.node.src}` : q.node.src.replace('==', ' = ');
-  return esc(body).replace(REF_IN_TEXT, (m, L, d) => {
-    const k = L.toUpperCase() + d, free = model.vIdx.has(k);
-    return `<span class="r${free ? ' free' : ''}${k === hot ? ' hot' : ''}" data-k="${k}" title="${esc(label(k) || k)}${free ? ' (unknown)' : ' (fixed)'}">${m}</span>`;
-  });
-}
 function blockDesc(b, exclude) {
-  const M = model, blk = M.blocks[b], s = M.blockStatus[b];
-  const size = blk.eqs.length;
-  const others = blk.vars.map(v => M.freeVars[v]).filter(k => k !== exclude);
-  let t = `Block ${b + 1} of ${M.blocks.length}: `;
-  t += size === 1 ? '1 equation, 1 unknown' : `${size}×${size} simultaneous with ${others.join(', ')}`;
-  if (s) t += s.ok ? ` · converged in ${s.iters} Newton step${s.iters === 1 ? '' : 's'}` : ` · <span style="color:var(--over)">failed: ${s.msg}</span>`;
+  const M = model, blk = M.blocks[b], s = M.blockStatus[b], size = blk.eqs.length;
+  const others = blk.vars.map(v => disp(M.freeVars[v])).filter(x => x !== exclude);
+  let t = `Block ${b + 1} of ${M.blocks.length}: ` + (size === 1 ? '1 equation, 1 unknown' : `${size}×${size} simultaneous with ${others.join(', ')}`);
+  if (s) t += s.ok ? ` · ${s.solver === 'pounce' ? 'POUNCE' : 'Newton'}, ${s.iters} iteration${s.iters === 1 ? '' : 's'}` : ` · <span style="color:var(--over)">failed: ${esc(s.msg)}</span>`;
   return t;
+}
+function loweredHTML(k) {
+  const M = model, n = M.nodes[k];
+  if (!n || !n.aux || !n.aux.length || n.err) return '';
+  const g = makeGetter(M);
+  const lines = n.auxEqs.map((ae, i) => {
+    const q = M.eqs[M.eqIndex.get(`${k}~${i + 1}`)];
+    if (!q) return '';
+    if (ae.kind === 'comp') {
+      const u = evalAst(ae.u, g), v = evalAst(ae.v, g);
+      return `${eqHTML(q, null)} <span style="color:var(--muted)">  [${fmt(u)} · ${fmt(v)}]</span>`;
+    }
+    return eqHTML(q, null);
+  });
+  const vars = n.aux.map(a => `${esc(disp(a.key))} = ${fmt(auxVals[a.key])} <span style="color:var(--faint)">(${esc(a.role)})</span>`).join(', ');
+  return `<div class="note" style="margin-top:6px">Non-smooth parts lowered to complementarity, hidden variables ${vars}:</div><div class="eq">${lines.join('<br>')}</div>`;
 }
 
 function renderInspector() {
-  const M = model, k = sel, n = M.nodes[k], c = sheet[k], lab = label(k);
-  let who = `<div class="who"><b>${k}</b> <span class="lab">${esc(lab)}</span><div style="margin-top:4px">`;
+  const M = model, k = sel.k, n = M.nodes[k], c = sheet[k] || {};
+  const h = M.handles[k];
+  let who = `<div class="who"><b>${k}</b> ${h ? `<span class="lab">@${esc(h)}</span>` : ''}<div style="margin-top:4px">`;
   let what = '', val = '';
   if (!n) {
     who += '<span class="pill">empty</span>';
-    what = '<div class="note">Type a number (becomes a fixed input), <code>=expr</code> (defines this cell implicitly), <code>=lhs == rhs</code> (a pure constraint), or text (a label, ignored by the model).</div>';
-  } else if (n.kind === 'text') {
-    who += '<span class="pill">text</span>';
-    what = '<div class="note">Label. Not part of the model.</div>';
+    what = '<div class="note">Name: a handle (first word) plus description, e.g. <code>D diameter, m</code>. Value: a number (becomes a fixed input). Formula: e.g. <code>@mdot/(@rho*@Ax)</code> or <code>A4*2</code>; <code>a == b</code> is a pure constraint.</div>';
+  } else if (n.kind === 'label') {
+    who += '<span class="pill">label</span>';
+    what = '<div class="note">Text only. Not part of the model. Give it a value or formula to make it a variable.</div>';
   } else if (n.kind === 'error' || n.err) {
     who += '<span class="pill over">error</span>';
     what = `<div class="note" style="color:var(--over)">${esc(n.msg || n.err)}. Excluded from the model.</div>`;
   } else if (n.kind === 'constraint') {
     const e = M.eqIndex.get(k), mv = M.matchE[e], r = M.resid[e];
     who += '<span class="pill">constraint</span>';
-    what = `<div>Pure equation, no home variable.${mv >= 0 ? ` Matched to <b>${M.freeVars[mv]}</b> ${esc(label(M.freeVars[mv]))}.` : ' <span style="color:var(--over)">No free variable left for it to determine (over-specified).</span>'}</div>
+    what = `<div>Pure equation, no home variable. ${mv >= 0 ? `Determines <b>${esc(disp(M.freeVars[mv]))}</b>.` : '<span style="color:var(--over)">No unknown left for it (over-specified).</span>'}</div>
             <div class="eq">${eqHTML(M.eqs[e], mv >= 0 ? M.freeVars[mv] : null)}</div>
-            ${r ? `<div class="note">residual: ${fmt(r.a)} − ${fmt(r.b)} = ${fmt(r.a - r.b)}</div>` : ''}`;
+            ${r ? `<div class="note">residual ${fmt(r.a - r.b)}${mv >= 0 ? ' · ' + blockDesc(M.blockOfEq[e]) : ''}</div>` : ''}`;
   } else {
     const fixed = !!c.fixed, e = M.eqIndex.get(k);
     if (fixed) {
       who += '<span class="pill fixed">fixed</span>';
-      what = `<div>Held at its value. ${n.kind === 'formula' ? '' : 'An input.'}</div>`;
+      what = '<div>An input, held at its value.</div>';
       if (n.kind === 'formula') {
         const mv = M.matchE[e];
         if (mv >= 0) {
           const t = M.freeVars[mv];
-          what = `<div>Held at its value. Its own equation now determines <b>${t}</b> ${esc(label(t))}.</div><div class="eq">${eqHTML(M.eqs[e], t)}</div><div class="note">${blockDesc(M.blockOfEq[e], t)}</div>`;
+          what = `<div>Held at its value. Its formula now determines <b>${esc(disp(t))}</b>:</div><div class="eq">${eqHTML(M.eqs[e], t)}</div><div class="note">${blockDesc(M.blockOfEq[e], disp(t))}. Clear the value to send the formula back.</div>`;
         } else {
           const r = M.resid[e];
-          what = `<div style="color:var(--over)">Held at its value, but its own equation has no free variable left to determine. The sheet is over-specified here.</div><div class="eq">${eqHTML(M.eqs[e], null)}</div>${r ? `<div class="note">Equation gives ${fmt(r.b)}; pinned value is ${fmt(r.a)}.</div>` : ''}`;
+          what = `<div style="color:var(--over)">Held at its value, but its formula has no unknown left to determine. Free one of the red-dashed cells.</div><div class="eq">${eqHTML(M.eqs[e], null)}</div>${r ? `<div class="note">The formula gives ${fmt(r.b)}; the fixed value is ${fmt(r.a)}.</div>` : ''}`;
         }
       }
     } else {
       const v = M.vIdx.get(k), me = M.matchV[v];
       if (me < 0) {
         who += '<span class="pill under">no equation</span>';
-        what = `<div style="color:var(--under)">Unknown with no equation assigned (under-specified). Its value is just the current guess.</div><div class="note">Fix this cell (F4) or one of the other amber-outlined cells.</div>`;
+        what = '<div style="color:var(--under)">Unknown with no equation (under-specified). Its value is only a guess.</div><div class="note">Fix this cell (F4) or another amber-dashed one.</div>';
       } else {
-        const q = M.eqs[me], moved = q.id !== k;
+        const q = M.eqs[me], moved = q.owner !== k;
         who += moved ? '<span class="pill moved">solved · moved eq</span>' : '<span class="pill solved">solved</span>';
         if (M.varPart[v] === 'over') who += ' <span class="pill over">over</span>';
-        if (M.varPart[v] === 'under') who += ' <span class="pill under">under</span>';
-        what = `<div>Determined by ${moved ? `the equation from <b>${q.id}</b> ${esc(label(q.id))}` : 'its own equation'}${q.kind === 'constraint' ? ' (a constraint)' : ''}:</div>
-                <div class="eq">${eqHTML(q, k)}</div><div class="note">${blockDesc(M.blockOfEq[me], k)}</div>`;
+        what = `<div>Determined by ${moved ? `the ${q.kind === 'formula' || q.kind === 'constraint' ? 'equation' : 'lowered ' + q.node.what + ' equation'} from <b>${esc(disp(q.owner))}</b> (${q.owner})` : 'its own formula'}:</div>
+                <div class="eq">${eqHTML(q, k)}</div><div class="note">${blockDesc(M.blockOfEq[me], disp(k))}</div>`;
       }
     }
-    val = `<div class="val"><input id="valIn" value="${c.value == null ? '' : c.value}" title="${fixed ? 'Fixed value' : 'Initial guess / current value'}">
+    val = `<div class="val"><input id="valIn" value="${finite(c.value) ? c.value : ''}" title="${fixed ? 'Fixed value' : 'Initial guess / current value'}">
            <button id="pinBtn" title="F4">${fixed ? 'Unfix' : 'Fix'}</button></div>
            <div class="note" style="text-align:right">${fixed ? 'spec' : 'guess / current value'}</div>`;
   }
+  what += loweredHTML(k);
   $('inspect').innerHTML = who + '</div></div><div class="what">' + what + '</div><div>' + val + '</div>';
   const vi = $('valIn');
   if (vi) {
-    vi.addEventListener('keydown', ev => { if (ev.key === 'Enter') { setValue(k, parseFloat(vi.value)); } if (ev.key === 'Escape') vi.blur(); ev.stopPropagation(); });
+    vi.addEventListener('keydown', ev => { if (ev.key === 'Enter') setValue(k, parseFloat(vi.value)); if (ev.key === 'Escape') vi.blur(); ev.stopPropagation(); });
     $('pinBtn').onclick = () => togglePin(k);
   }
-  $('inspect').querySelectorAll('.r[data-k]').forEach(s => s.onclick = () => select(s.dataset.k));
+  $('inspect').querySelectorAll('.r[data-k]').forEach(s => s.onclick = () => select(s.dataset.k, 'value'));
 }
 
-function chip(k) { return `<span class="chip" data-k="${k}" data-act="pin">${k} <span style="color:var(--muted)">${esc(label(k))}</span></span>`; }
+function chip(k) { return `<span class="chip" data-k="${k}" data-act="pin">${esc(disp(k))} <span style="color:var(--muted)">${k}</span></span>`; }
+function renderPounceStatus() {
+  const p = $('pstat');
+  const t = { idle: 'POUNCE: not loaded', loading: 'POUNCE: loading…', ready: 'POUNCE ready', failed: 'POUNCE unavailable' }[pounce.state];
+  p.textContent = t;
+  p.className = 'pill click ' + (pounce.state === 'ready' ? 'solved' : pounce.state === 'failed' ? 'over' : '');
+  p.title = pounce.state === 'ready' ? `Loaded from ${pounce.src}` : pounce.state === 'failed' ? pounce.msg : 'Click to load the POUNCE WebAssembly solver';
+}
 
 function renderSide() {
   const M = model, V = M.freeVars.length, E = M.eqs.length, dof = V - E;
   let h = '<h2>Model</h2><div class="stats">' +
     `<div class="stat"><div class="n">${M.nVars}</div><div class="l">variables</div></div>` +
-    `<div class="stat"><div class="n">${M.nVars - V}</div><div class="l">fixed</div></div>` +
-    `<div class="stat"><div class="n">${E}</div><div class="l">equations</div></div>` +
+    `<div class="stat"><div class="n">${M.nVars - (V - M.nAux)}</div><div class="l">fixed</div></div>` +
+    `<div class="stat"><div class="n">${E - M.nAux}</div><div class="l">equations${M.nAux ? ` <span title="hidden: ${M.nAux} lowering variables and equations">+${M.nAux}</span>` : ''}</div></div>` +
     `<div class="stat"><div class="n" style="color:${dof === 0 ? 'var(--ok)' : dof > 0 ? 'var(--under)' : 'var(--over)'}">${dof > 0 ? '+' : ''}${dof}</div><div class="l">DOF</div></div></div>`;
   const no = M.unmatchedEqs.length, nu = M.unmatchedVars.length;
-  if (no) {
-    h += `<div class="status over"><b>Over-specified:</b> ${no} equation${no > 1 ? 's' : ''} (${M.unmatchedEqs.map(e => M.eqs[e].id).join(', ')}) can't be assigned to any unknown. Free one of these fixed cells:<div class="chips">${overCandidates(M).map(chip).join('')}</div></div>`;
-  }
-  if (nu) {
-    h += `<div class="status under"><b>Under-specified:</b> ${nu} unknown${nu > 1 ? 's have' : ' has'} no equation. Fix one of:<div class="chips">${underCandidates(M).map(chip).join('')}</div></div>`;
-  }
+  if (no) h += `<div class="status over"><b>Over-specified:</b> ${no} equation${no > 1 ? 's' : ''} (${M.unmatchedEqs.map(e => esc(disp(M.eqs[e].owner))).join(', ')}) can't be assigned to any unknown. Free one of these fixed cells:<div class="chips">${overCandidates(M).map(chip).join('')}</div></div>`;
+  if (nu) h += `<div class="status under"><b>Under-specified:</b> ${nu} unknown${nu > 1 ? 's have' : ' has'} no equation. Fix one of:<div class="chips">${underCandidates(M).map(chip).join('')}</div></div>`;
   if (!no && !nu) {
-    const bad = M.blockStatus.filter(s => !s.ok).length;
-    h += `<div class="status"><b style="color:var(--ok)">Structurally square ✓</b> ${M.solved ? (bad ? `· <span style="color:var(--over)">${bad} block(s) failed to converge</span>` : `· solved in ${M.solveMs.toFixed(1)} ms`) : '· not solved yet'}</div>`;
+    const bad = M.blockStatus.filter(s => s && !s.ok).length;
+    h += `<div class="status"><b style="color:var(--ok)">Structurally square ✓</b> ${M.solved ? (bad ? `· <span style="color:var(--over)">${M.whole ? 'POUNCE did not converge' : bad + ' block(s) failed'}</span>` : `· solved in ${M.solveMs.toFixed(1)} ms`) : '· not solved yet'}</div>`;
   }
-  if (no && nu) h += '<div class="note">Both at once: the DOF count alone can look fine while parts of the sheet are wrong.</div>';
   if (M.warnings.length) h += `<div class="warn" style="margin-top:6px">${M.warnings.map(esc).join('<br>')}</div>`;
 
-  h += `<h2>Solve order (${M.blocks.length} blocks)</h2><div class="blocks">`;
+  h += `<h2>Solve order (${M.blocks.length} blocks)</h2>`;
+  if (M.whole) h += `<div class="note" style="margin-bottom:4px">Whole sheet sent to POUNCE as one NLP: ${esc(M.whole.msg)}${M.whole.iters != null ? `, ${M.whole.iters} iterations` : ''}.</div>`;
+  h += '<div class="blocks">';
   M.blocks.forEach((b, i) => {
     const s = M.blockStatus[i], loop = b.eqs.length > 1 || M.eqs[b.eqs[0]].refs.includes(M.freeVars[b.vars[0]]);
-    h += `<div class="blk" data-k="${M.freeVars[b.vars[0]]}"><span class="sw" style="${loop ? `background:${blockColor(i)}` : ''}"></span>
+    const first = M.freeVars[b.vars[0]];
+    h += `<div class="blk" data-k="${isAux(first) ? auxOwner(first) : first}"><span class="sw" style="${loop ? `background:${blockColor(i)}` : ''}"></span>
       <span style="width:22px;color:var(--muted)">${i + 1}</span>
-      <span class="vs">${b.vars.map(v => M.freeVars[v]).join(' ')}${b.eqs.length > 1 ? ` <span style="color:var(--muted)">(${b.eqs.length}×${b.eqs.length})</span>` : loop ? ' <span style="color:var(--muted)">(self)</span>' : ''}</span>
-      <span class="st ${s && !s.ok ? 'bad' : ''}">${s ? (s.ok ? s.iters + ' it' : '✗ ' + s.msg) : ''}</span></div>`;
+      <span class="vs">${b.vars.map(v => esc(disp(M.freeVars[v]))).join(' ')}${b.eqs.length > 1 ? ` <span style="color:var(--muted)">(${b.eqs.length}×${b.eqs.length})</span>` : loop ? ' <span style="color:var(--muted)">(self)</span>' : ''}${b.hasComp ? ' <span style="color:var(--moved)">⊥</span>' : ''}</span>
+      <span class="st ${s && !s.ok ? 'bad' : ''}" title="${s ? esc(s.msg || '') : ''}">${s ? (s.solver === 'pounce' ? '<span class="pc">POUNCE</span> ' : '') + (s.ok ? s.iters + ' it' : '✗') : ''}</span></div>`;
   });
+  h += '</div>';
+
+  h += '<h2>Solver</h2><div class="help">';
+  h += `<p>${{ auto: 'Auto: each block goes to the built-in Newton solver. Blocks with complementarity (⊥), and blocks where Newton fails, go to POUNCE.', newton: 'Newton only: ⊥ pairs are solved through the Fischer–Burmeister equation u + v = √(u² + v²).', pounce: 'POUNCE: every matched equation goes into one NLP. ⊥ pairs become bounds plus a penalty objective Σ u·v.' }[$('mode').value]}</p>`;
+  h += `<p>POUNCE: ${pounce.state === 'ready' ? `loaded from <code>${esc(pounce.src)}</code>` : pounce.state === 'failed' ? `<span style="color:var(--over)">${esc(pounce.msg)}</span>` : pounce.state}</p>`;
+  if (lastNL) h += `<details><summary>Last .nl sent to POUNCE</summary><pre>${esc(lastNL)}</pre></details>`;
+  if (pounce.lastResult && !pounce.lastResult.error) { const r = pounce.lastResult; h += `<details><summary>Last POUNCE result</summary><pre>${esc(JSON.stringify({ status: r.status, iterations: r.iterations, objective: r.objective, constraint_violation: r.constraint_violation, complementarity: r.complementarity, x: r.x }, null, 1))}</pre></details>`; }
   h += '</div>';
 
   h += '<h2>Incidence, block-triangular order</h2><div class="inc">' + incidenceSVG(M) + '</div>';
   h += `<h2>Legend</h2><div class="legend">
-    <span class="sw" style="color:var(--fixed);font-weight:700;border-color:var(--line);background:var(--panel)">▸</span><span>blue = fixed (spec or input)</span>
-    <span class="sw" style="background:var(--panel)"><span style="color:var(--moved);font-weight:700;position:absolute;left:2px">ƒ←</span></span><span>solved by an equation authored in another cell</span>
-    <span class="sw" style="background:var(--panel)"><span style="color:var(--moved);font-weight:700;position:absolute;left:2px">ƒ→</span></span><span>fixed cell whose equation went elsewhere</span>
-    <span class="sw" style="box-shadow:inset 3px 0 0 ${BLOCK_COLORS[0]};background:var(--panel)"></span><span>part of an algebraic loop (solved simultaneously)</span>
+    <span class="sw" style="color:var(--fixed);font-weight:700;text-align:right;padding-right:3px">2.5</span><span>blue value = fixed (input or spec)</span>
+    <span class="sw" style="color:var(--moved);font-weight:700">D ⟹</span><span>formula shown where it now applies, and where it came from</span>
+    <span class="sw" style="color:var(--faint);font-style:italic">→D</span><span>greyed: this cell's formula is in use elsewhere</span>
+    <span class="sw" style="box-shadow:inset 3px 0 0 ${BLOCK_COLORS[0]}"></span><span>part of an algebraic loop (solved together)</span>
+    <span class="sw" style="color:var(--moved)">⊥</span><span>MIN/MAX/ABS/IF lowered to complementarity</span>
     <span class="sw" style="background:var(--over-bg)"></span><span>over-specified region</span>
     <span class="sw" style="background:var(--under-bg)"></span><span>under-specified region</span>
   </div>`;
   h += `<h2>Keys</h2><div class="help">
-    <p>Type to edit, <code>Enter</code> commits. While typing a formula, click a cell to insert its reference.</p>
-    <p><code>F4</code> fix/unfix. <code>Del</code> clears. <code>Ctrl/Cmd+Z</code> undo.</p>
-    <p>Typing a <b>number into a formula cell</b> keeps the formula and fixes the value; the formula then becomes an equation for some other unknown.</p>
+    <p>Arrows move between name / value / formula. Type to edit, <code>Enter</code> commits. While typing a formula, click a cell to insert <code>@name</code>.</p>
+    <p><code>F4</code> fix/unfix. <code>Del</code> clears the field. Clearing a fixed formula cell's value un-fixes it. <code>Ctrl/Cmd+Z</code> undo.</p>
+    <p>Non-smooth: <code>MIN</code>, <code>MAX</code>, <code>ABS</code>, <code>IF(a &gt; b, then, else)</code>.</p>
   </div>`;
   $('side').innerHTML = h;
   $('side').querySelectorAll('[data-k]').forEach(el => el.onclick = () => {
-    if (el.dataset.act === 'pin') { select(el.dataset.k); togglePin(el.dataset.k); } else select(el.dataset.k);
+    if (el.dataset.act === 'pin') { select(el.dataset.k, 'value'); togglePin(el.dataset.k); } else select(el.dataset.k, 'value');
   });
 }
 
@@ -777,14 +1248,13 @@ function incidenceSVG(M) {
   M.blocks.forEach(b => { b.eqs.forEach(e => rows.push(e)); b.vars.forEach(v => cols.push(v)); });
   M.unmatchedEqs.forEach(e => rows.push(e)); M.unmatchedVars.forEach(v => cols.push(v));
   if (!rows.length && !cols.length) return '<div class="note">No equations yet.</div>';
-  const cs = Math.max(10, Math.min(18, Math.floor(280 / Math.max(rows.length, cols.length, 1))));
-  const L = 34, T = 30, W = L + cols.length * cs + 4, H = T + rows.length * cs + 4;
-  const ri = new Map(rows.map((e, i) => [e, i])), ci = new Map(cols.map((v, i) => [v, i]));
+  const cs = Math.max(9, Math.min(16, Math.floor(280 / Math.max(rows.length, cols.length, 1))));
+  const L = 64, T = 52, W = L + cols.length * cs + 4, H = T + rows.length * cs + 4;
+  const ci = new Map(cols.map((v, i) => [v, i]));
+  const eqLabel = q => q.id === q.owner ? disp(q.owner) : `${disp(q.owner)}~${q.id.split('~')[1]}`;
   let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
-  // part shading
   rows.forEach((e, i) => { if (M.eqPart[e] !== 'well') s += `<rect x="0" y="${T + i * cs}" width="${L - 2}" height="${cs}" fill="var(--${M.eqPart[e]}-bg)"/>`; });
   cols.forEach((v, j) => { if (M.varPart[v] !== 'well') s += `<rect x="${L + j * cs}" y="0" width="${cs}" height="${T - 2}" fill="var(--${M.varPart[v]}-bg)"/>`; });
-  // block squares
   let off = 0;
   M.blocks.forEach((b, i) => {
     const n = b.eqs.length;
@@ -792,75 +1262,89 @@ function incidenceSVG(M) {
     off += n;
   });
   rows.forEach((e, i) => {
-    s += `<text x="${L - 4}" y="${T + i * cs + cs * .72}" text-anchor="end">${M.eqs[e].id}</text>`;
+    s += `<text x="${L - 4}" y="${T + i * cs + cs * .75}" text-anchor="end">${esc(eqLabel(M.eqs[e]))}</text>`;
     M.eqs[e].adj.forEach(v => {
       const j = ci.get(v), x = L + j * cs + cs / 2, y = T + i * cs + cs / 2;
       if (M.matchE[e] === v) s += `<rect x="${x - cs * .32}" y="${y - cs * .32}" width="${cs * .64}" height="${cs * .64}" rx="2" fill="var(--ink)"/>`;
       else s += `<circle cx="${x}" cy="${y}" r="${cs * .2}" fill="var(--muted)"/>`;
     });
   });
-  cols.forEach((v, j) => { const x = L + j * cs + cs * .65; s += `<text transform="translate(${x},${T - 4}) rotate(-60)">${M.freeVars[v]}</text>`; });
-  return s + '</svg><div class="note">rows = equations (by authoring cell), columns = unknowns. ■ = matched pair, ● = other incidence. Lower-triangular outside the shaded blocks means the blocks can be solved in order.</div>';
+  cols.forEach((v, j) => { const x = L + j * cs + cs * .7; s += `<text transform="translate(${x},${T - 4}) rotate(-60)">${esc(disp(M.freeVars[v]))}</text>`; });
+  return s + '</svg><div class="note">Rows are equations (~n = hidden lowering equations), columns are unknowns. ■ = matched pair, ● = other incidence. Off-diagonal dots sit below the shaded blocks, so the blocks can be solved in order.</div>';
 }
 
 function render() {
-  $('refBox').textContent = sel;
-  if (document.activeElement !== fx) fx.value = displayInput(sel);
-  renderGrid(); renderInspector(); renderSide();
+  $('refBox').textContent = sel.k;
+  $('fieldLbl').textContent = sel.f;
+  fx.placeholder = { name: 'handle and description, e.g. D diameter, m', value: 'a number (fixes this cell)', formula: 'e.g. @mdot/(@rho*@Ax), or a == b' }[sel.f];
+  if (document.activeElement !== fx) fx.value = fieldText(sel.k, sel.f);
+  renderPounceStatus(); renderGrid(); renderInspector(); renderSide();
 }
 function refresh() {
   model = buildModel();
   if ($('auto').checked) runSolve(); else { model.solved = false; computeResiduals(model); }
   save(); render();
 }
-function select(k) { sel = k; render(); const td = $('c-' + k); td && td.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+function select(k, f = sel.f) {
+  sel = { k, f }; render();
+  const td = $(`${f[0]}-${k}`); td && td.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
 
 // ============================================================ interaction
 let editing = false;
 grid.addEventListener('mousedown', ev => {
   const td = ev.target.closest('td[data-k]'); if (!td) return;
-  if (document.activeElement === fx && fx.value.trim().startsWith('=')) {
-    ev.preventDefault();   // insert reference instead of moving selection
+  if (document.activeElement === fx && sel.f === 'formula') {
+    ev.preventDefault();   // insert a reference instead of moving the selection
+    const k = td.dataset.k, h = model.handles[k], ins = h ? '@' + h : k;
     const a = fx.selectionStart, b = fx.selectionEnd;
-    fx.value = fx.value.slice(0, a) + td.dataset.k + fx.value.slice(b);
-    const p = a + td.dataset.k.length; fx.setSelectionRange(p, p);
+    fx.value = fx.value.slice(0, a) + ins + fx.value.slice(b);
+    const p = a + ins.length; fx.setSelectionRange(p, p);
     return;
   }
-  if (document.activeElement === fx) { commit(sel, fx.value); fx.blur(); }
-  select(td.dataset.k);
+  if (document.activeElement === fx) { editing = false; commitField(sel.k, sel.f, fx.value); fx.blur(); }
+  select(td.dataset.k, td.dataset.f);
 });
 grid.addEventListener('dblclick', ev => { if (ev.target.closest('td[data-k]')) startEdit(); });
 function startEdit(ch) {
   editing = true; fx.focus();
-  if (ch !== undefined) fx.value = ch; else fx.value = displayInput(sel);
+  fx.value = ch !== undefined ? ch : fieldText(sel.k, sel.f);
   fx.setSelectionRange(fx.value.length, fx.value.length);
 }
-function move(dc, dr) { let [c, r] = splitKey(sel); c = Math.max(0, Math.min(COLS - 1, c + dc)); r = Math.max(0, Math.min(ROWS - 1, r + dr)); select(mk(c, r)); }
+function move(dx, dy) {
+  let [g, r] = splitKey(sel.k), fi = FIELDS.indexOf(sel.f) + dx;
+  while (fi < 0) { if (g === 0) { fi = 0; break; } g--; fi += 3; }
+  while (fi > 2) { if (g === GROUPS - 1) { fi = 2; break; } g++; fi -= 3; }
+  r = Math.max(0, Math.min(ROWS - 1, r + dy));
+  select(mk(g, r), FIELDS[fi]);
+}
 fx.addEventListener('focus', () => editing = true);
 fx.addEventListener('keydown', ev => {
   if (ev.key === 'Enter' || ev.key === 'Tab') {
-    ev.preventDefault(); editing = false; const v = fx.value; fx.blur(); commit(sel, v);
+    ev.preventDefault(); editing = false; const v = fx.value; fx.blur(); commitField(sel.k, sel.f, v);
     ev.key === 'Tab' ? move(ev.shiftKey ? -1 : 1, 0) : move(0, ev.shiftKey ? -1 : 1);
-  } else if (ev.key === 'Escape') { editing = false; fx.value = displayInput(sel); fx.blur(); }
+  } else if (ev.key === 'Escape') { editing = false; fx.value = fieldText(sel.k, sel.f); fx.blur(); }
 });
-fx.addEventListener('blur', () => { if (editing) { editing = false; commit(sel, fx.value); } });
+fx.addEventListener('blur', () => { if (editing) { editing = false; commitField(sel.k, sel.f, fx.value); } });
 document.addEventListener('keydown', ev => {
   const ae = document.activeElement;
-  if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;
+  if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT')) return;
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') { ev.preventDefault(); undo(); return; }
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
   const arrows = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
   if (arrows[ev.key]) { ev.preventDefault(); move(...arrows[ev.key]); }
   else if (ev.key === 'Enter' || ev.key === 'F2') { ev.preventDefault(); startEdit(); }
   else if (ev.key === 'Tab') { ev.preventDefault(); move(ev.shiftKey ? -1 : 1, 0); }
-  else if (ev.key === 'F4') { ev.preventDefault(); togglePin(sel); }
-  else if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); commit(sel, ''); }
+  else if (ev.key === 'F4') { ev.preventDefault(); togglePin(sel.k); }
+  else if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); commitField(sel.k, sel.f, ''); }
   else if (ev.key.length === 1) { ev.preventDefault(); startEdit(ev.key); }
 });
 $('solveBtn').onclick = () => { model = buildModel(); runSolve(); save(); render(); };
 $('undoBtn').onclick = undo;
 $('resetBtn').onclick = () => { pushUndo(); loadDemo(); refresh(); };
 $('auto').onchange = refresh;
+$('mode').onchange = refresh;
+$('pstat').onclick = () => { if (pounce.state === 'idle' || pounce.state === 'failed') { pounce.state = 'idle'; loadPounce(); } };
 
 buildGrid();
 if (!load()) loadDemo();
