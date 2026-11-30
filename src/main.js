@@ -77,3 +77,4 @@ pounceHooks.onReady = refresh;
 
 if (!load()) loadDemo();
 buildGrid();
+refresh();
