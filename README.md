@@ -1,0 +1,157 @@
+# Implicit Sheet
+
+**Live demo: https://bertkdowns.github.io/implicit-sheets/**
+
+A spreadsheet where formulas are *equations*, not assignments. You decide which
+values are fixed, and the sheet works out what every formula should compute.
+Fix an output and free an input, and the formulas move to where they are needed.
+
+It's a single HTML file with no build step and no server. Open `index.html` in a browser.
+
+## The idea
+
+In a normal spreadsheet, `C1 = A1 * B1` only runs one way. To find the `A1` that
+gives a particular `C1`, you reach for Goal Seek or rearrange the algebra yourself.
+
+Engineering models don't work that way. A pressure-drop correlation relates
+diameter, flow and pressure drop. Sometimes you know the diameter and want
+the pressure drop; sometimes you have a pressure-drop budget and want the
+diameter. The *model* is the same in both cases. Only the *specification*, meaning which
+variables are fixed, has changed. Equation-oriented modelling tools (Pyomo, gPROMS,
+Modelica, IDAES) treat models this way. This project puts the same idea into a
+spreadsheet.
+
+Every formula cell defines one equation, `cell = expression`. Every number or
+formula cell is a variable, which is either **fixed** (blue) or **free**. When you
+change what is fixed, the sheet re-decides which equation determines which free
+variable, and solves.
+
+> Pipe demo: type `50000` as the pressure drop. The sheet says that's one
+> specification too many and highlights the inputs you could free. Free the
+> diameter, and the pressure-drop formula now appears next to **D**
+> (`dP ⟹ dP = f*L/D*rho*v^2/2`). The pressure-drop cell shows `→ D`. The diameter,
+> area, velocity, Reynolds number and friction factor are then solved together.
+
+This is the "replacement" idea from
+[pyomo-replace](https://github.com/bertkdowns/pyomo-replace): models come with a
+default set of fixed variables, and fixing a different variable means stating which
+one it *replaces*. The sheet keeps the model square, and you see each replacement
+directly in the grid.
+
+## How it works
+
+### 1. Each cell is a small record
+
+Each cell spans several columns: **name**, **value**, **formula**, plus
+optional **residual** and **diagnostics** columns. The name and the formula are kept
+separate from the value, so a fixed value and the formula behind it never fight
+over the same cell. Columns can be hidden. With only *value* showing, it looks
+and behaves like an ordinary spreadsheet, and text cells show their text.
+
+The first word of the name is the cell's handle. Formulas use names directly,
+`f*(L/D)*rho*v^2/2`, or addresses like `A4`. A bare word is a function if it is
+followed by `(`. Otherwise it is a defined name, otherwise an uppercase address.
+`$T$1` always means the cell.
+
+### 2. Matching: which equation determines which variable?
+
+The sheet forms a bipartite graph: equations on one side, free variables on the
+other, with an edge wherever a variable appears in an equation. A **maximum
+matching** pairs each equation with one variable it will be solved for.
+
+The matching is seeded so that each formula stays with its own cell whenever that
+cell is free, then with whatever it was paired with last time. Only then does it search
+for augmenting paths. As a result, equations move only when they have to, and they
+move as little as possible. When an equation is paired with a different cell,
+the grid shows it next to that cell and leaves `→ target` at its home.
+
+### 3. Dulmage–Mendelsohn: what's wrong, and where
+
+A maximum matching may leave equations or variables unpaired. Following
+alternating paths from those gives the **Dulmage–Mendelsohn decomposition**:
+
+- **Over-specified** (red): more equations than unknowns in this region.
+  Any fixed cell that touches a red equation is a valid one to free, so the sheet
+  offers exactly those.
+- **Under-specified** (amber): unknowns with no equation. Any variable in this
+  region is a valid one to fix.
+- **Well-specified**: everything else.
+
+So the sheet doesn't just report "degrees of freedom = −1". It shows *where* the
+problem is and *which* cells would fix it. The checks are on structure alone, so
+they're instant and don't depend on numbers.
+
+### 4. Block triangularisation: solve in pieces
+
+Within the matched system, an equation *depends on* another if it uses a variable
+the other one determines. The strongly connected components of that dependency
+graph (Tarjan's algorithm) are the **blocks**, and Tarjan's algorithm produces them in
+the order they must be solved.
+
+- A **1×1 block** is an ordinary spreadsheet cell: compute it once its inputs are known.
+- A **larger block** is an algebraic loop, a set of equations that must be solved
+  together. Excel calls this a circular reference. Here it's just a block.
+  A self-referencing formula, like the Colebrook friction factor, is a 1×1 block
+  that needs iteration.
+
+The **Structure** view colours every cell by its block and outlines the whole block
+when you select one of its cells. The side panel shows the incidence matrix
+in block-triangular form.
+
+### 5. Solving
+
+Each block is solved in order with damped Newton's method, starting from the values
+already in the cells. The previous answer is the initial guess, so the sheet
+behaves like continuation as you edit. The residual column shows how far each
+equation is from being satisfied.
+
+### 6. Non-smooth functions become complementarity
+
+`MIN`, `MAX`, `ABS` and `IF(a > b, then, else)` have kinks that break Newton's
+method. Each one is rewritten into hidden non-negative variables, an
+equation, and **complementarity pairs** `u ⊥ v` (`u ≥ 0`, `v ≥ 0`, `u·v = 0`):
+
+```
+MAX(a, b)  →  a + s1      with  a + s1 = b + s2,   s1 ⊥ s2
+MIN(a, b)  →  a − s1      with  a − s1 = b − s2,   s1 ⊥ s2
+ABS(x)     →  p + m       with  x = p − m,         p ⊥ m
+IF(g > 0, a, b) → b + λ(a − b)  with  g = g⁺ − g⁻,  g⁺ ⊥ (1 − λ),  g⁻ ⊥ λ,  0 ≤ λ ≤ 1
+```
+
+Each rewrite adds as many equations as variables, so the system stays square, and
+matching and blocks still apply. The inspector shows the rewritten form and which
+branch is active. The overflow-tank demo uses this: fix the overflow, free the
+inflow, and the sheet solves backwards through `MIN`.
+
+### 7. POUNCE for the hard parts
+
+The built-in Newton solver handles complementarity pairs through the
+Fischer–Burmeister equation, `u + v = √(u² + v²)`. Blocks with complementarity, and
+blocks where Newton fails, go to [POUNCE](https://github.com/jkitchin/pounce), a
+pure-Rust port of Ipopt compiled to WebAssembly. It is loaded on first use (about 5 MB)
+and runs in the browser.
+
+The block is written out as an AMPL `.nl` file. Fixed cells become constants, and
+complementarity pairs become bounds plus a penalty objective `Σ u·v`, because the
+WebAssembly build doesn't accept declared pairs. The result is then polished with a
+Newton step and checked against every equation. You can also send the whole sheet to
+POUNCE as one problem. The last `.nl` file and the solver result are viewable in the side panel.
+
+## Limitations
+
+- **Structure isn't numerics.** A structurally sound block can still have a singular
+  Jacobian at some point (`x·y = 0`, or duplicated balances). The diagnostics column
+  reports it when solving fails, but it doesn't yet point at the dependent equations.
+- **Multiple roots.** Implicit models can have several solutions. The one you get
+  depends on the starting values, and so on your editing history.
+- **Changed specifications ripple.** Fixing an output can turn a whole section into
+  a downstream consequence of another. The moved formulas show this locally; a
+  view of what is upstream and downstream of a cell would show it across the whole sheet.
+- **Mockup shortcuts:** finite-difference Jacobians, dense linear algebra, and a full
+  re-analysis on every edit. That's fine for a few hundred cells, not for large models.
+
+## Files
+
+- `index.html`: the whole app (parser, structural analysis, solvers, UI).
+- If a `pounce.wasm` sits next to it, that copy is used. Otherwise the app falls back
+  to the build hosted with the POUNCE demo.
