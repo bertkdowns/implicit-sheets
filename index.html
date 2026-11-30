@@ -68,6 +68,7 @@ table#grid{border-collapse:collapse;table-layout:fixed;user-select:none}
 #grid td{border:1px solid var(--grid);height:24px;padding:0 6px;position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;cursor:cell}
 #grid td.gstart{border-left:2px solid var(--line)}
 #grid td.fname .desc{color:var(--muted);font-size:12px}
+#grid td.fname.shadow b{text-decoration:underline wavy var(--under);text-underline-offset:3px}
 #grid td.label.label.clip{overflow:hidden;text-overflow:ellipsis}
 #grid td.label.label{overflow:visible;text-overflow:clip;color:var(--ink);text-align:left;font:13px system-ui,-apple-system,"Segoe UI",sans-serif;font-style:normal}
 #grid td.label.head{font-weight:700;letter-spacing:.04em;font-size:11.5px;color:var(--muted)}
@@ -193,6 +194,7 @@ const FIELD_LABEL = { name: 'name', value: 'value', formula: 'formula', resid: '
 let view = { name: true, value: true, formula: true, resid: false, diag: false, structure: false };
 const shown = () => ALL_FIELDS.filter(f => view[f]);
 const NUM_RE = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+const ADDR_RE = /^[A-Z]{1,2}\d+$/;     // what a bare address looks like (uppercase)
 const BLOCK_COLORS = ['#7a3fc2', '#0f8a7e', '#c2601f', '#2f6fd6', '#b3307a', '#5d7a12'];
 const POUNCE_URLS = ['pounce.wasm', 'https://kitchingroup.cheme.cmu.edu/pounce/demo/pounce.wasm'];
 const POUNCE_OPTS = 'print_level 0\nmax_iter 3000\ntol 1e-10\nmax_wall_time 10\nbound_relax_factor 0\n';
@@ -207,6 +209,7 @@ const splitKey = k => { const m = /^([A-Z]+)(\d+)/.exec(k); return [colIdx(m[1])
 const cellOrder = (a, b) => { const [ca, ra] = splitKey(a), [cb, rb] = splitKey(b); return ca - cb || ra - rb || (a < b ? -1 : a > b ? 1 : 0); };
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 const finite = v => typeof v === 'number' && isFinite(v);
+const dollar = k => k.replace(/^([A-Z]+)(\d+)$/, '$$$1$$$2');   // B7 -> $B$7
 const handleOf = name => { const m = /^[A-Za-z_][A-Za-z0-9_]*/.exec((name || '').trim()); return m ? m[0] : null; };
 function fmt(v) {
   if (v == null || Number.isNaN(v)) return '—';
@@ -235,9 +238,10 @@ function tokenize(s) {
     const ch = s[i];
     if (/\s/.test(ch)) { i++; continue; }
     const rest = s.slice(i); let m;
-    if ((m = /^@([A-Za-z_][A-Za-z0-9_]*)/.exec(rest))) { toks.push({ t: 'ref', v: '@' + m[1] }); i += m[0].length; continue; }
+    // a $ makes an address explicit ($T$1, $T1, T$1)
     if ((m = /^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(rest))) { toks.push({ t: 'num', v: parseFloat(m[0]) }); i += m[0].length; continue; }
-    if ((m = /^\$?([A-Za-z]{1,2})\$?(\d+)(?![A-Za-z0-9_(])/.exec(rest))) { toks.push({ t: 'ref', v: m[1].toUpperCase() + m[2] }); i += m[0].length; continue; }
+    if ((m = /^(?:\$([A-Za-z]{1,2})\$?(\d+)|([A-Za-z]{1,2})\$(\d+))(?![A-Za-z0-9_(])/.exec(rest))) { toks.push({ t: 'ref', v: (m[1] || m[3]).toUpperCase() + (m[2] || m[4]) }); i += m[0].length; continue; }
+    // a bare word: a function if followed by "(", otherwise a name, otherwise an address
     if ((m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(rest))) { toks.push({ t: 'id', v: m[0] }); i += m[0].length; continue; }
     const two = rest.slice(0, 2);
     if (two === '==' || two === '<=' || two === '>=') { toks.push({ t: 'op', v: two }); i += 2; continue; }
@@ -258,15 +262,19 @@ function parseFormula(src) {
   function primary() {
     const tk = toks[p]; if (!tk) throw new Error('Unexpected end of formula');
     if (tk.t === 'num') { p++; return { t: 'num', v: tk.v }; }
-    if (tk.t === 'ref') {
-      p++;
-      if (isOp(':')) { p++; const b = toks[p]; if (!b || b.t !== 'ref' || tk.v[0] === '@' || b.v[0] === '@') throw new Error('Ranges need two addresses, e.g. A4:A8'); p++; return { t: 'range', a: tk.v, b: b.v }; }
-      return { t: 'ref', r: tk.v };
+    // ranges take addresses only: A4:A8, $A$4:$A$8
+    const addrOf = t => t && (t.t === 'ref' ? t.v : t.t === 'id' && ADDR_RE.test(t.v) ? t.v : null);
+    if ((tk.t === 'ref' || tk.t === 'id') && toks[p + 1] && toks[p + 1].t === 'op' && toks[p + 1].v === ':') {
+      const a = addrOf(tk), b = addrOf(toks[p + 2]);
+      if (!a || !b) throw new Error('Ranges need two addresses, e.g. A4:A8');
+      p += 3; return { t: 'range', a, b };
     }
+    if (tk.t === 'ref') { p++; return { t: 'ref', r: tk.v }; }
     if (tk.t === 'id') {
       p++;
       const name = tk.v.toUpperCase();
-      if (!FN[name] || !isOp('(')) throw new Error(`Unknown '${tk.v}'. Named cells are written @${tk.v}`);
+      if (!isOp('(')) return { t: 'word', w: tk.v };      // resolved once the sheet's names are known
+      if (!FN[name]) throw new Error(`Unknown function ${tk.v}`);
       eat('('); const args = [];
       if (!isOp(')')) { args.push(arg()); while (isOp(',')) { p++; args.push(arg()); } }
       eat(')'); return { t: 'fn', name, args };
@@ -309,14 +317,16 @@ function evalAst(n, get) {
     }
   }
 }
-// @name -> cell address
+// names -> cell addresses. A bare word is a name if the sheet defines it (names are
+// case-sensitive), otherwise an uppercase address like B7; $B$7 is always the address.
 function resolve(n, names) {
   switch (n.t) {
-    case 'ref': {
-      if (n.r[0] !== '@') return n;
-      const k = names.get(n.r.slice(1));
-      if (!k) throw new Error(`Unknown name ${n.r}`);
-      return { t: 'ref', r: k };
+    case 'word': {
+      if (names.has(n.w)) return { t: 'ref', r: names.get(n.w) };
+      if (ADDR_RE.test(n.w)) return { t: 'ref', r: n.w };
+      if (FN[n.w.toUpperCase()]) throw new Error(`${n.w} is a function: write ${n.w}(…)`);
+      if (ADDR_RE.test(n.w.toUpperCase())) throw new Error(`Unknown name ${n.w} (addresses are uppercase: ${n.w.toUpperCase()})`);
+      throw new Error(`Unknown name ${n.w}`);
     }
     case 'neg': return { t: 'neg', x: resolve(n.x, names) };
     case 'bin': case 'cmp': return { ...n, l: resolve(n.l, names), r: resolve(n.r, names) };
@@ -406,25 +416,25 @@ const DEMO = {
   A7: { name: 'eps  roughness, m', value: 0.000045 },
   A8: { name: 'L  length, m', value: 100 },
   A9: { name: 'D  diameter, m', value: 0.05 },
-  A10: { name: 'Ax  area, m²', formula: 'PI()*@D^2/4' },
-  A11: { name: 'v  velocity, m/s', formula: '@mdot/(@rho*@Ax)' },
-  A12: { name: 'Re  Reynolds', formula: '@rho*@v*@D/@mu' },
-  A13: { name: 'f  friction factor', formula: '(-2*LOG10(@eps/(3.7*@D) + 2.51/(@Re*SQRT(@f))))^(-2)', value: 0.02, free: true },
-  A14: { name: 'dP  pressure drop, Pa', formula: '@f*(@L/@D)*@rho*@v^2/2' },
+  A10: { name: 'Ax  area, m²', formula: 'PI()*D^2/4' },
+  A11: { name: 'v  velocity, m/s', formula: 'mdot/(rho*Ax)' },
+  A12: { name: 'Re  Reynolds', formula: 'rho*v*D/mu' },
+  A13: { name: 'f  friction factor', formula: '(-2*LOG10(eps/(3.7*D) + 2.51/(Re*SQRT(f))))^(-2)', value: 0.02 },
+  A14: { name: 'dP  pressure drop, Pa', formula: 'f*(L/D)*rho*v^2/2' },
   A16: { name: 'Try: type 50000 as dP, then free D.' },
   A17: { name: 'f refers to itself (Colebrook): fine here.' },
   B3: { name: 'HEATER' },
   B4: { name: 'cp  J/(kg·K)', value: 4180 },
   B5: { name: 'T_in  °C', value: 20 },
   B6: { name: 'Q  duty, W', value: 250000 },
-  B7: { name: 'T_out  °C', formula: '@T_in + @Q/(A4*@cp)' },
+  B7: { name: 'T_out  °C', formula: 'T_in + Q/(A4*cp)' },
   B9: { name: 'Try: type 60 as T_out.' },
   B10: { name: 'A4 above is an address reference.' },
   C3: { name: 'OVERFLOW TANK' },
   C4: { name: 'q_in  kg/s', value: 5 },
   C5: { name: 'q_cap  kg/s', value: 3 },
-  C6: { name: 'q_out  kg/s', formula: 'MIN(@q_in, @q_cap)' },
-  C7: { name: 'q_over  kg/s', formula: '@q_in - @q_out' },
+  C6: { name: 'q_out  kg/s', formula: 'MIN(q_in, q_cap)' },
+  C7: { name: 'q_over  kg/s', formula: 'q_in - q_out' },
   C9: { name: 'MIN becomes a ⊥ pair (POUNCE).' },
   C10: { name: 'Try: type 1 as q_over, free q_in.' },
 };
@@ -437,7 +447,7 @@ function loadDemo() {
     sheet[k] = c;
   }
 }
-const STORE = 'implicit-sheet-v2';
+const STORE = 'implicit-sheet-v3';
 function save() { try { localStorage.setItem(STORE, JSON.stringify({ sheet, lastMatch, mode: $('mode').value, view })); } catch (e) { } }
 function load() {
   try {
@@ -473,9 +483,12 @@ function buildModel(fixedOverride, dry) {
     if (!kd || kd === 'label') continue;
     const h = handleOf(c.name); if (!h) continue;
     handles[k] = h;
-    if (names.has(h)) { dupNames.add(h); warnings.add(`Name @${h} is used by ${names.get(h)} and ${k}; ${names.get(h)} wins`); }
+    if (names.has(h)) { dupNames.add(h); warnings.add(`Name ${h} is used by ${names.get(h)} and ${k}; ${names.get(h)} wins`); }
     else names.set(h, k);
   }
+  // a name that looks like an address hides that address; it stays reachable with $
+  const shadowed = new Set([...names.keys()].filter(h => ADDR_RE.test(h) && names.get(h) !== h));
+  shadowed.forEach(h => warnings.add(`Name ${h} (cell ${names.get(h)}) hides cell ${h}; refer to that cell as ${dollar(h)}`));
   const nodes = {};
   for (const k of Object.keys(sheet)) {
     const c = sheet[k], kd = kindOf(c);
@@ -598,7 +611,7 @@ function buildModel(fixedOverride, dry) {
   const nAux = freeVars.filter(isAux).length;
 
   if (!dry) { lastMatch = {}; eqs.forEach((q, e) => { if (matchE[e] >= 0) lastMatch[q.id] = freeVars[matchE[e]]; }); }
-  return { nodes, names, handles, dupNames, freeVars, vIdx, eqs, eqIndex, varAdj, matchE, matchV, eqPart, varPart, blocks, blockOfEq,
+  return { nodes, names, handles, dupNames, shadowed, freeVars, vIdx, eqs, eqIndex, varAdj, matchE, matchV, eqPart, varPart, blocks, blockOfEq,
            unmatchedEqs, unmatchedVars, nVars, nAux, warnings: [...warnings], blockStatus: [], resid: [] };
 }
 
@@ -954,7 +967,12 @@ function disp(k) {
   if (isAux(k)) return `${disp(auxOwner(k))}${k.slice(k.indexOf('.'))}`;
   return model.handles[k] || k;
 }
-function refText(k) { return model.handles[k] ? '@' + model.handles[k] : disp(k); }
+// how a formula refers to a cell: its name, else its address ($-form if a name hides the address)
+function refText(k) {
+  if (isAux(k)) return disp(k);
+  if (model.handles[k] && model.names.get(model.handles[k]) === k) return model.handles[k];
+  return model.names.has(k) ? dollar(k) : k;
+}
 // pretty-print an AST; refFn renders each reference
 function astStr(n, refFn = refText, prec = 0) {
   switch (n.t) {
@@ -1097,8 +1115,9 @@ function baseViews(k) {
       if (!view.name) V.value.title = c.name;
       const desc = h ? c.name.trim().slice(h.length).trim() : c.name;
       V.name.html = h ? `<b>${esc(h)}</b> <span class="desc">${esc(desc)}</span>` : `<span class="desc">${esc(desc)}</span>`;
-      V.name.title = h ? `@${h}` : '';
-      if (h && M.dupNames.has(h) && M.names.get(h) !== k) { V.name.cls.push('err'); V.name.title = `@${h} is already used by ${M.names.get(h)}`; }
+      V.name.title = h ? `Formulas refer to this cell as ${h}` : '';
+      if (h && M.dupNames.has(h) && M.names.get(h) !== k) { V.name.cls.push('err'); V.name.title = `${h} is already used by ${M.names.get(h)}`; }
+      else if (h && M.shadowed.has(h)) { V.name.cls.push('shadow'); V.name.title = `${h} looks like a cell address. Formulas mean this cell; reach cell ${h} as ${dollar(h)}`; }
     }
   }
   if (!n || n.kind === 'label') return V;
@@ -1246,11 +1265,11 @@ function loweredHTML(k) {
 function renderInspector() {
   const M = model, k = sel.k, n = M.nodes[k], c = sheet[k] || {};
   const h = M.handles[k];
-  let who = `<div class="who"><b>${k}</b> ${h ? `<span class="lab">@${esc(h)}</span>` : ''}<div style="margin-top:4px">`;
+  let who = `<div class="who"><b>${k}</b> ${h ? `<span class="lab">${esc(h)}</span>` : ''}<div style="margin-top:4px">`;
   let what = '', val = '';
   if (!n) {
     who += '<span class="pill">empty</span>';
-    what = '<div class="note">Name: a handle (first word) plus description, e.g. <code>D diameter, m</code>. Value: a number (becomes a fixed input). Formula: e.g. <code>@mdot/(@rho*@Ax)</code> or <code>A4*2</code>; <code>a == b</code> is a pure constraint.</div>';
+    what = '<div class="note">Name: a handle (first word) plus description, e.g. <code>D diameter, m</code>. Value: a number (becomes a fixed input). Formula: e.g. <code>mdot/(rho*Ax)</code> or <code>A4*2</code>; <code>a == b</code> is a pure constraint. A name wins over an address that looks the same; <code>$B$7</code> always means the cell.</div>';
   } else if (n.kind === 'label') {
     who += '<span class="pill">label</span>';
     what = '<div class="note">Text only. Not part of the model. Give it a value or formula to make it a variable.</div>';
@@ -1366,7 +1385,8 @@ function renderSide() {
     <span class="sw" style="background:var(--under-bg)"></span><span>under-specified region</span>
   </div>`;
   h += `<h2>Keys</h2><div class="help">
-    <p>Arrows move between name / value / formula. Type to edit, <code>Enter</code> commits. While typing a formula, click a cell to insert <code>@name</code>.</p>
+    <p>Arrows move between name / value / formula. Type to edit, <code>Enter</code> commits. While typing a formula, click a cell to insert its name.</p>
+    <p>Formulas use names directly (<code>f*(L/D)*rho*v^2/2</code>). Names are case-sensitive. A name that looks like an address (<code>T1</code>) wins; write <code>$T$1</code> for the cell.</p>
     <p><code>F4</code> fix/unfix. <code>Del</code> clears the field. Clearing a fixed formula cell's value un-fixes it. <code>Ctrl/Cmd+Z</code> undo.</p>
     <p>Non-smooth: <code>MIN</code>, <code>MAX</code>, <code>ABS</code>, <code>IF(a &gt; b, then, else)</code>.</p>
   </div>`;
@@ -1411,7 +1431,7 @@ function render() {
   $('refBox').textContent = sel.k;
   $('fieldLbl').textContent = FIELD_LABEL[sel.f];
   fx.readOnly = !EDITABLE.has(sel.f);
-  fx.placeholder = { name: 'handle and description, e.g. D diameter, m', value: 'a number (fixes this cell), or text', formula: 'e.g. @mdot/(@rho*@Ax), or a == b', resid: '(computed)', diag: '(computed)' }[sel.f];
+  fx.placeholder = { name: 'handle and description, e.g. D diameter, m', value: 'a number (fixes this cell), or text', formula: 'e.g. mdot/(rho*Ax), or a == b', resid: '(computed)', diag: '(computed)' }[sel.f];
   if (document.activeElement !== fx) fx.value = fieldText(sel.k, sel.f);
   renderViewToggles(); renderPounceStatus(); renderGrid(); renderInspector(); renderSide();
 }
@@ -1431,7 +1451,7 @@ grid.addEventListener('mousedown', ev => {
   const td = ev.target.closest('td[data-k]'); if (!td) return;
   if (document.activeElement === fx && sel.f === 'formula') {
     ev.preventDefault();   // insert a reference instead of moving the selection
-    const k = td.dataset.k, h = model.handles[k], ins = h ? '@' + h : k;
+    const k = td.dataset.k, ins = refText(k);
     const a = fx.selectionStart, b = fx.selectionEnd;
     fx.value = fx.value.slice(0, a) + ins + fx.value.slice(b);
     const p = a + ins.length; fx.setSelectionRange(p, p);
