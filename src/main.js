@@ -12,6 +12,7 @@ import { $, fx, grid, toast } from './ui/dom.js';
 import { commitField, fieldText, togglePin } from './ui/edits.js';
 import { refText } from './ui/format.js';
 import { buildGrid } from './ui/grid.js';
+import { wireFiles } from './ui/files.js';
 import { load, pushUndo, save, undo } from './ui/persist.js';
 
 // ============================================================ interaction
@@ -68,6 +69,7 @@ document.addEventListener('keydown', ev => {
 $('solveBtn').onclick = () => { setModel(buildModel()); runSolve($('mode').value); save(); render(); };
 $('undoBtn').onclick = undo;
 $('resetBtn').onclick = () => { pushUndo(); loadDemo(); refresh(); };
+wireFiles();
 $('auto').onchange = refresh;
 $('mode').onchange = refresh;
 $('pstat').onclick = () => { if (pounce.state === 'idle' || pounce.state === 'failed') { pounce.state = 'idle'; loadPounce(); } };

@@ -83,3 +83,20 @@ test('.nl export has a consistent header', () => {
   assert.match(nl, /^O0 0$/m);
   assert.equal((nl.match(/^C\d+$/gm) || []).length, m);
 });
+
+test('sheet files round-trip and reject bad input', async () => {
+  const { toFile, fromFile, fileName } = await import('../src/core/file.js');
+  loadDemo();
+  const text = toFile({ sheet, lastMatch: { A10: 'A10' }, mode: 'newton', view: { resid: true } });
+  const d = fromFile(text);
+  assert.deepEqual(d.sheet, JSON.parse(JSON.stringify(sheet)));
+  assert.deepEqual(d.lastMatch, { A10: 'A10' });
+  assert.equal(d.mode, 'newton');
+  assert.equal(fileName(sheet, new Date(2026, 11, 2)), 'pipe-heater-overflow-tank-2026-12-02.json');
+  assert.equal(fileName({}, new Date(2026, 11, 2)), 'implicit-sheet-2026-12-02.json');
+  assert.throws(() => fromFile('nope'), /invalid JSON/);
+  assert.throws(() => fromFile('{"sheet":{}}'), /Not an Implicit Sheet/);
+  assert.throws(() => fromFile('{"format":"implicit-sheet","version":99,"sheet":{}}'), /version 99/);
+  assert.throws(() => fromFile('{"format":"implicit-sheet","version":1,"sheet":{"a1":{}}}'), /Bad cell a1/);
+  assert.deepEqual(fromFile('{"format":"implicit-sheet","version":1,"sheet":{"A1":{"value":null,"x":1}}}').sheet, { A1: {} });
+});

@@ -159,6 +159,10 @@ server:
 python3 -m http.server 8000     # or: npm run serve
 ```
 
+Your sheet is kept in the browser's localStorage. **Export** downloads it as a
+`.json` file, **Import** opens one, and **New** starts an empty sheet (Undo brings
+the previous one back).
+
 then open http://localhost:8000. The core has tests that run under Node (20+), with no packages
 to install:
 
@@ -186,6 +190,7 @@ src/
     lowering.js         MIN/MAX/ABS/IF → slacks + complementarity pairs
     structure.js        equations and unknowns, matching, Dulmage–Mendelsohn, blocks
     state.js            the mutable state, with setters
+    file.js             the .json sheet file format (export / import)
   solve/
     numerics.js         evaluating equations, damped Newton, Fischer–Burmeister
     nl.js               AMPL .nl export
@@ -200,6 +205,7 @@ src/
     side.js             model summary, solve order, solver details, incidence matrix
     edits.js            editing cells, fixing and freeing
     persist.js          localStorage and undo
+    files.js            New, Export and Import buttons
     app.js              render / refresh / select
 tests/core.test.js      parser, structure, lowering, Newton, .nl export
 ```
