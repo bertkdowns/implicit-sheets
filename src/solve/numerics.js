@@ -82,4 +82,13 @@ export function scaledResidual(M, e, g) {
 export function computeResiduals(M) {
   const g = makeGetter(M);
   M.resid = M.eqs.map((q, e) => { const [a, b] = evalEq(q, g); return { a, b, r: scaledResidual(M, e, g) }; });
+  // objective value and inequality slack (h ≤ 0 holds)
+  const on = M.objective && M.nodes[M.objective];
+  M.objVal = on && !on.err ? evalAst(on.ast, g) : NaN;
+  M.ineqVal = {};
+  for (const k of M.ineqs) {
+    const n = M.nodes[k]; if (n.err) continue;
+    const a = evalAst(n.lhs, g), b = evalAst(n.rhs, g), h = n.op === '>=' ? b - a : a - b, s = Math.max(Math.abs(a), Math.abs(b));
+    M.ineqVal[k] = { a, b, h, r: h / (isFinite(s) && s > 1e-12 ? s : 1) };
+  }
 }

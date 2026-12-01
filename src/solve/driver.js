@@ -1,13 +1,37 @@
-// Solve driver: picks Newton or POUNCE per block, in block order.
+// Solve driver: picks Newton or POUNCE per block, in block order; runs the optimiser when the
+// sheet has an objective and decision variables.
 
 import { model, sheet } from '../core/state.js';
 import { finite, isAux } from '../core/util.js';
 import { computeResiduals, getVal, initAux, setVal, solveNewton } from './numerics.js';
+import { optimise, sensitivities } from './optimise.js';
 import { loadPounce, pounce, solvePounce } from './pounce.js';
 
 // mode: "auto" | "newton" | "pounce"
 export function runSolve(mode) {
   const M = model, t0 = performance.now();
+  for (const k of M.freeVars) if (!isAux(k)) { const c = sheet[k]; if (!finite(c.value)) c.value = 1; }
+  M.whole = null; M.opt = null; M.sens = null;
+  const square = !M.unmatchedEqs.length && !M.unmatchedVars.length;
+  const objOk = M.objective && !M.nodes[M.objective].err;
+  if (objOk && M.decision.length && square) {
+    if (mode !== 'newton' && pounce.state !== 'ready') loadPounce();     // lazy: reduced space now, POUNCE when loaded
+    // the optimiser's inner solves go block by block; "pounce" whole-sheet mode is the full-space optimiser itself
+    const inner = mode === 'pounce' ? 'auto' : mode;
+    M.opt = optimise(M, mode, () => solveSquare(M, inner));
+    if (!M.opt.blockStatus) solveSquare(M, inner); else M.blockStatus = M.opt.blockStatus;
+  } else solveSquare(M, mode);
+  if (objOk && square && (!M.opt || M.opt.ok) && M.blockStatus.every(s => s && s.ok)) {
+    const keep = M.blockStatus, inner = mode === 'pounce' ? 'auto' : mode;
+    M.sens = sensitivities(M, () => solveSquare(M, inner), M.opt && M.opt.ok ? M.opt.activeHint : []);
+    M.blockStatus = keep;
+  }
+  computeResiduals(M);
+  M.solved = true; M.solveMs = performance.now() - t0;
+}
+
+// the square solve: every block in order (or the whole sheet through POUNCE); returns the statuses
+export function solveSquare(M, mode) {
   for (const k of M.freeVars) if (!isAux(k)) { const c = sheet[k]; if (!finite(c.value)) c.value = 1; }
   const ready = pounce.state === 'ready';
   const wantsPounce = mode === 'pounce' || (mode === 'auto' && M.blocks.some(b => b.hasComp));
@@ -38,6 +62,5 @@ export function runSolve(mode) {
       M.blockStatus[i] = st;
     });
   }
-  computeResiduals(M);
-  M.solved = true; M.solveMs = performance.now() - t0;
+  return M.blockStatus;
 }

@@ -1,8 +1,9 @@
 // The grid: building it, and what each column of each cell shows.
 
 import { model, sel, sheet, view } from '../core/state.js';
+import { refsOf } from '../core/formula.js';
 import { isVarKind, overCandidates, underCandidates } from '../core/structure.js';
-import { auxOwner, colName, dollar, esc, fmt, handleOf, isAux, mk, splitKey } from '../core/util.js';
+import { auxOwner, colName, dollar, esc, finite, fmt, handleOf, isAux, mk, splitKey } from '../core/util.js';
 
 import { render } from './app.js';
 import { FIELD_LABEL, FW, GROUPS, ROWS, labelField, shown } from './config.js';
@@ -47,6 +48,7 @@ export function views(k) {
   V.diag = { cls: ['fdiag'], html: '', title: '', style: '' };
   if (!n || n.kind === 'label') return V;
   if (n.kind === 'error' || n.err) { V.diag.cls.push('bad'); V.diag.html = esc(n.msg || n.err); V.diag.title = V.diag.html; return V; }
+  if (n.kind === 'objective' || n.kind === 'ineq') { V.diag.html = optDiag(k, n); V.diag.cls.push(...optDiagCls(k, n)); V.diag.title = V.diag.html.replace(/<[^>]+>/g, ''); return V; }
   // which equation is this cell's business: the one that determines it, or its own
   let e = null;
   if (n.kind === 'constraint') e = M.eqIndex.get(k);
@@ -78,6 +80,14 @@ export function views(k) {
       if (mv >= 0) V.diag.html = `spec · its formula sets ${esc(disp(M.freeVars[mv]))}`;
       else { V.diag.cls.push('bad'); V.diag.html = 'over-specified: free a red-dashed cell'; }
     } else V.diag.html = 'input';
+    if (c.opt) {
+      const S = M.sens, at = S && S.atBound[k];
+      if (!M.objective) { V.diag.cls.push('warn'); V.diag.html = 'optimised, but the sheet has no MINIMIZE/MAXIMIZE cell'; }
+      else {
+        V.diag.html = 'optimised' + (M.opt && !M.opt.ok ? ' · <span class="bad">not converged</span>' : '');
+        if (at) V.diag.html += ` · at ${at === 'lo' ? 'lower' : 'upper'} bound · ∂obj/∂bound ${fmt(S.bound[k])}`;
+      }
+    } else if (M.sens && finite(M.sens.shadow[k])) V.diag.html += ` · ∂obj ${fmt(M.sens.shadow[k])}`;
   } else {
     const v = M.vIdx.get(k);
     if (e == null) { V.diag.cls.push('warn'); V.diag.html = 'no equation: fix this or an amber cell'; }
@@ -120,6 +130,23 @@ export function baseViews(k) {
     return V;
   }
   if (n.aux && n.aux.length) V.formula.cls.push('nonsmooth');
+  if (n.kind === 'objective') {
+    V.value.cls.push('num', 'objv');
+    V.value.html = M.solved ? `<span class="v">${fmt(M.objVal)}</span>` : '—';
+    V.formula.html = esc(c.formula);
+    if (M.opt && !M.opt.ok) { V.value.cls.push('fail'); V.value.title = 'Optimisation failed: ' + M.opt.msg; }
+    return V;
+  }
+  if (n.kind === 'ineq') {
+    const r = M.ineqVal && M.ineqVal[k], act = M.sens && M.sens.active[k];
+    V.value.cls.push('con');
+    if (!M.solved || !r) V.value.html = '—';
+    else if (act) { V.value.cls.push('ok', 'active'); V.value.html = '● active'; }
+    else if (r.r <= 1e-8) { V.value.cls.push('ok'); V.value.html = '✓ slack ' + fmt(-r.h); }
+    else { V.value.cls.push('bad'); V.value.html = '✗ off by ' + fmt(r.h); }
+    V.formula.html = esc(c.formula);
+    return V;
+  }
   const e = M.eqIndex.get(k);
   if (n.kind === 'constraint') {
     const r = M.resid[e], mv = M.matchE[e];
@@ -135,7 +162,7 @@ export function baseViews(k) {
   V.value.cls.push('num');
   V.value.html = `<span class="v">${fmt(c.value)}</span>`;
   let active = null;
-  if (c.fixed) V.value.cls.push('fixed');
+  if (c.fixed) V.value.cls.push(c.opt ? 'opt' : 'fixed');
   else {
     const v = M.vIdx.get(k), me = M.matchV[v];
     if (me < 0) V.value.cls.push('under');
@@ -164,12 +191,42 @@ export function baseViews(k) {
   } else if (!c.fixed && active == null) {
     V.formula.cls.push('under'); V.formula.html = '<span class="hint">needs an equation, or fix it</span>';
   }
+  if (c.opt) {
+    const o = c.opt, rng = o.lo != null || o.hi != null ? ` ∈ [${o.lo != null ? fmt(o.lo) : '−∞'}, ${o.hi != null ? fmt(o.hi) : '∞'}]` : '';
+    const tag = `<span class="tag opt">opt</span>`;
+    if (n.kind === 'number') { V.formula.html = tag + `<span class="optr">${esc(rng.trim() || 'unbounded')}</span>`; V.formula.title = 'Decision variable: the optimiser chooses this value. Edit to change the bounds; clear to fix it again.'; }
+    else V.formula.html = tag + V.formula.html;
+    V.value.title = (V.value.title ? V.value.title + '\n' : '') + 'Optimised' + rng;
+  }
   return V;
+}
+// diagnostics text for objective and inequality cells
+function optDiag(k, n) {
+  const M = model, O = M.opt, S = M.sens;
+  if (n.kind === 'objective') {
+    if (!M.decision.length) return `${n.sense === 'max' ? 'maximise' : 'minimise'} · nothing optimised yet: mark inputs <b>opt</b>`;
+    if (!O) return 'not optimised: the sheet is not square';
+    return `${n.sense === 'max' ? 'maximise' : 'minimise'} · ${O.ok ? `${O.solver === 'pounce' ? '<span class="pc">POUNCE</span>' : 'reduced space'} ${O.iters} it` : '✗ ' + esc(O.msg)}`;
+  }
+  if (!M.objective) return 'check only (no objective on the sheet)';
+  if (S && S.active[k]) return `active · ∂obj/∂slack ${fmt(S.mu[k])}`;
+  return 'inactive';
+}
+function optDiagCls(k, n) {
+  const M = model;
+  if (n.kind === 'objective') return M.opt && !M.opt.ok ? ['bad'] : !M.decision.length ? ['warn'] : [];
+  const r = M.ineqVal && M.ineqVal[k];
+  return r && r.r > 1e-8 ? ['bad'] : [];
 }
 
 export function relatedCells() {
   const M = model, out = { prec: new Set(), target: null }, k = sel.k, n = M.nodes[k];
   if (!n) return out;
+  if (n.kind === 'objective' || n.kind === 'ineq') {
+    const s = new Set(); if (n.ast) refsOf(n.ast, s); else { refsOf(n.lhs, s); refsOf(n.rhs, s); }
+    s.forEach(r => out.prec.add(isAux(r) ? auxOwner(r) : r));
+    return out;
+  }
   let e = -1;
   if (isVarKind(n) && !sheet[k].fixed) e = M.matchV[M.vIdx.get(k)];
   else if (n.kind === 'constraint' && M.eqIndex.has(k)) e = M.eqIndex.get(k);

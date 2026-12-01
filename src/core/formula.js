@@ -54,6 +54,10 @@ export function parseFormula(src) {
       p++;
       const name = tk.v.toUpperCase();
       if (!isOp('(')) return { t: 'word', w: tk.v };      // resolved once the sheet's names are known
+      if (OBJ_FN[name]) {
+        eat('('); const x = expr(); eat(')');
+        return { t: 'obj', sense: OBJ_FN[name], x };
+      }
       if (!FN[name]) throw new Error(`Unknown function ${tk.v}`);
       eat('('); const args = [];
       if (!isOp(')')) { args.push(arg()); while (isOp(',')) { p++; args.push(arg()); } }
@@ -63,9 +67,21 @@ export function parseFormula(src) {
     throw new Error(`Unexpected '${tk.v}'`);
   }
   const lhs = expr();
-  if (isOp('==')) { p++; const rhs = expr(); if (p < toks.length) throw new Error(`Unexpected '${toks[p].v}'`); return { t: 'eq', lhs, rhs }; }
-  if (p < toks.length) throw new Error(`Unexpected '${toks[p].v}'`);
-  return lhs;
+  const end = () => { if (p < toks.length) throw new Error(`Unexpected '${toks[p].v}'`); };
+  let out = lhs;
+  if (isOp('==')) { p++; out = { t: 'eq', lhs, rhs: expr() }; }
+  else for (const op of ['<=', '>=', '<', '>']) if (isOp(op)) { p++; out = { t: 'ineq', op: op[0] === '<' ? '<=' : '>=', lhs, rhs: expr() }; break; }
+  end();
+  // MINIMIZE(…) / MAXIMIZE(…) must be the whole formula
+  if (out.t === 'obj') { if (hasObj(out.x)) throw new Error('Only one MINIMIZE/MAXIMIZE per formula'); }
+  else if (hasObj(out.t === 'eq' || out.t === 'ineq' ? { t: 'bin', l: out.lhs, r: out.rhs } : out)) throw new Error('MINIMIZE/MAXIMIZE must be the whole formula');
+  return out;
+}
+export const OBJ_FN = { MINIMIZE: 'min', MINIMISE: 'min', MAXIMIZE: 'max', MAXIMISE: 'max' };
+function hasObj(n) {
+  if (!n || typeof n !== 'object') return false;
+  if (n.t === 'obj') return true;
+  return hasObj(n.l) || hasObj(n.r) || hasObj(n.x) || (n.args || []).some(hasObj);
 }
 export function expandRange(a, b) {
   const [c1, r1] = splitKey(a), [c2, r2] = splitKey(b), out = [];
@@ -110,6 +126,7 @@ export function resolve(n, names) {
     }
     case 'neg': return { t: 'neg', x: resolve(n.x, names) };
     case 'bin': case 'cmp': return { ...n, l: resolve(n.l, names), r: resolve(n.r, names) };
+    case 'obj': return { ...n, x: resolve(n.x, names) };
     case 'fn': return { ...n, args: n.args.map(a => resolve(a, names)) };
     default: return n;
   }

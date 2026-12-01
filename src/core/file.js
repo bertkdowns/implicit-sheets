@@ -1,7 +1,7 @@
 // Sheet files: the JSON format used by Export and Import. No DOM, so it can be tested in Node.
 
 export const FORMAT = 'implicit-sheet';
-export const VERSION = 1;
+export const VERSION = 2;    // 2: decision variables (cell.opt = {lo?, hi?})
 
 export function toFile({ sheet, lastMatch = {}, mode, view }) {
   const out = { format: FORMAT, version: VERSION, sheet, lastMatch };
@@ -25,6 +25,11 @@ export function fromFile(text) {
     if (typeof c.formula === 'string') cell.formula = c.formula;
     if (typeof c.value === 'number' && Number.isFinite(c.value)) cell.value = c.value;
     if (typeof c.fixed === 'boolean') cell.fixed = c.fixed;
+    if (c.opt && typeof c.opt === 'object' && cell.value != null) {
+      cell.opt = {};
+      for (const b of ['lo', 'hi']) if (typeof c.opt[b] === 'number' && Number.isFinite(c.opt[b])) cell.opt[b] = c.opt[b];
+      cell.fixed = true;
+    }
     sheet[k] = cell;
   }
   const lastMatch = d.lastMatch && typeof d.lastMatch === 'object' ? d.lastMatch : {};

@@ -2,6 +2,10 @@
 // Square system → NLP for POUNCE. Fixed cells and variables outside the block are inlined as
 // constants. The WebAssembly build refuses declared complementarity pairs, so each u ⊥ v is
 // written as bounds u, v ≥ 0 plus a penalty objective Σ u·v (minimised to zero at a solution).
+//
+// opts (optimisation): { objective: {ast, sense: 'min'|'max'}, ineqs: [{lhs, rhs, op: '<='|'>='}],
+//   bounds: {key: {lo, hi}}, rho }. The objective replaces the dummy one; the complementarity
+// penalty is then added with weight rho (subtracted when maximising).
 
 import { expandRange } from '../core/formula.js';
 import { R } from '../core/lowering.js';
@@ -11,7 +15,7 @@ import { getVal, makeGetter } from './numerics.js';
 
 export const NL_UNARY = { SQRT: 'o39', EXP: 'o44', LN: 'o43', LOG10: 'o42', SIN: 'o41', COS: 'o46', TAN: 'o38', ASIN: 'o51', ACOS: 'o53', ATAN: 'o49' };
 export const NL_BIN = { '+': 'o0', '-': 'o1', '*': 'o2', '/': 'o3', '^': 'o5' };
-export function writeNL(M, eqIdxs, keys) {
+export function writeNL(M, eqIdxs, keys, opts = {}) {
   const vi = new Map(keys.map((k, i) => [k, i])), get = makeGetter(M);
   const num = v => { if (!finite(v)) throw new Error('non-finite constant'); return 'n' + String(v); };
   function ex(n, out, used) {
@@ -55,18 +59,29 @@ export function writeNL(M, eqIdxs, keys) {
     out.push('o1');
     if (q.kind === 'formula') { ex(R(q.home), out, used); ex(q.node.ast, out, used); }
     else { ex(q.node.lhs, out, used); ex(q.node.rhs, out, used); }
-    cons.push({ out, used: [...used].sort((a, b) => a - b) });
+    cons.push({ out, used: [...used].sort((a, b) => a - b), type: '4 0' });
   }
-  const n = keys.length, m = cons.length, hasObj = comps.length > 0;
+  const nEq = cons.length;
+  for (const q of opts.ineqs || []) {
+    const out = ['o1'], used = new Set();
+    ex(q.lhs, out, used); ex(q.rhs, out, used);
+    cons.push({ out, used: [...used].sort((a, b) => a - b), type: q.op === '>=' ? '2 0' : '1 0' });
+  }
+  const n = keys.length, m = cons.length, user = opts.objective, hasObj = comps.length > 0 || !!user;
   const obj = [], objUsed = new Set();
-  if (hasObj) {
+  const penalty = () => {
     for (let i = 1; i < comps.length; i++) obj.push('o0');
     for (const q of comps) { obj.push('o2'); ex(q.node.u, obj, objUsed); ex(q.node.v, obj, objUsed); }
-  } else obj.push('n0');
+  };
+  if (user) {
+    if (comps.length) { obj.push(user.sense === 'max' ? 'o1' : 'o0'); ex(user.ast, obj, objUsed); obj.push('o2', num(opts.rho || 1)); penalty(); }
+    else ex(user.ast, obj, objUsed);
+  } else if (comps.length) penalty();
+  else obj.push('n0');
   const nzJ = cons.reduce((s, c) => s + c.used.length, 0), gList = [...objUsed].sort((a, b) => a - b);
   const L = [];
   L.push('g3 1 1 0\t# implicit sheet');
-  L.push(` ${n} ${m} 1 0 ${m}\t# vars, constraints, objectives, ranges, eqns`);
+  L.push(` ${n} ${m} 1 0 ${nEq}\t# vars, constraints, objectives, ranges, eqns`);
   L.push(` ${m} ${hasObj ? 1 : 0}\t# nonlinear constraints, objectives`);
   L.push(' 0 0\t# network constraints');
   L.push(` ${n} ${hasObj ? n : 0} ${hasObj ? n : 0}\t# nonlinear vars in constraints, objectives, both`);
@@ -76,14 +91,17 @@ export function writeNL(M, eqIdxs, keys) {
   L.push(' 0 0\t# max name lengths');
   L.push(' 0 0 0 0 0\t# common exprs');
   cons.forEach((c, i) => { L.push(`C${i}`); L.push(...c.out); });
-  L.push('O0 0'); L.push(...obj);
+  L.push(`O0 ${user && user.sense === 'max' ? 1 : 0}`); L.push(...obj);
   L.push(`x${n}`); keys.forEach((k, i) => { const v = getVal(k); L.push(`${i} ${finite(v) ? v : 1}`); });
-  if (m) { L.push('r'); cons.forEach(() => L.push('4 0')); }
+  if (m) { L.push('r'); cons.forEach(c => L.push(c.type)); }
   L.push('b');
   keys.forEach(k => {
-    const meta = isAux(k) ? M.nodes[k].meta : null;
+    const meta = isAux(k) ? M.nodes[k].meta : opts.bounds && opts.bounds[k];
     if (!meta) L.push('3');
-    else if (meta.hi === Infinity) L.push(`2 ${meta.lo}`);
+    else if (meta.lo == null && meta.hi == null) L.push('3');
+    else if (meta.lo == null) L.push(`1 ${meta.hi}`);
+    else if (meta.hi == null) L.push(`2 ${meta.lo}`);
+    else if (meta.hi === Infinity || meta.hi == null) L.push(`2 ${meta.lo}`);
     else L.push(`0 ${meta.lo} ${meta.hi}`);
   });
   if (n > 1) {

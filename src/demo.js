@@ -32,6 +32,18 @@ export const DEMO = {
   C7: { name: 'q_over  kg/s', formula: 'q_in - q_out' },
   C9: { name: 'MIN becomes a ⊥ pair (POUNCE).' },
   C10: { name: 'Try: type 1 as q_over, free q_in.' },
+  D3: { name: 'PIPE SIZING' },
+  D4: { name: 'price  $/kWh', value: 0.4 },
+  D5: { name: 'hours  h/yr', value: 8000 },
+  D6: { name: 'k_pipe  $/yr per m length, m dia', value: 300 },
+  D7: { name: 'W  pump power, W', formula: 'mdot/rho*dP' },
+  D8: { name: 'opex  $/yr', formula: 'W/1000*hours*price' },
+  D9: { name: 'capex  $/yr', formula: 'k_pipe*L*D' },
+  D10: { name: 'cost  $/yr', formula: 'capex + opex' },
+  D11: { name: 'goal', formula: 'MINIMIZE(cost)' },
+  D12: { name: 'vmax', formula: 'v <= 1.5' },
+  D14: { name: "Try: type opt 0.01..0.2 in D's formula." },
+  D15: { name: 'Then lower price: vmax starts to bind.' },
 };
 export function loadDemo() {
   setSheet({}); setLastMatch({}); setAuxVals({});

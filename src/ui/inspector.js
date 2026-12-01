@@ -7,8 +7,8 @@ import { makeGetter } from '../solve/numerics.js';
 
 import { select } from './app.js';
 import { $ } from './dom.js';
-import { setValue, togglePin } from './edits.js';
-import { disp, eqHTML } from './format.js';
+import { setOpt, setValue, togglePin } from './edits.js';
+import { astStr, disp, eqHTML } from './format.js';
 
 export function blockDesc(b, exclude) {
   const M = model, blk = M.blocks[b], s = M.blockStatus[b], size = blk.eqs.length;
@@ -48,6 +48,19 @@ export function renderInspector() {
   } else if (n.kind === 'error' || n.err) {
     who += '<span class="pill over">error</span>';
     what = `<div class="note" style="color:var(--over)">${esc(n.msg || n.err)}. Excluded from the model.</div>`;
+  } else if (n.kind === 'objective') {
+    const O = M.opt;
+    who += `<span class="pill opt">objective · ${n.sense === 'max' ? 'maximise' : 'minimise'}</span>`;
+    what = `<div class="eq">${esc(n.sense === 'max' ? 'maximise ' : 'minimise ')}${esc(astStr(n.disp))} = <b>${fmt(M.objVal)}</b></div>`;
+    if (!M.decision.length) what += '<div class="note">Nothing is optimised yet. Mark inputs as decision variables: type <code>opt</code> (or <code>opt 0.01..0.2</code>) in the formula column of a value cell, or press F4 on a cell until it turns orange. Meanwhile the diagnostics column shows how the objective responds to each input (∂obj).</div>';
+    else if (!O) what += '<div class="note" style="color:var(--over)">The sheet is not structurally square, so it cannot be optimised.</div>';
+    else what += `<div class="note">${M.decision.length} decision variable${M.decision.length > 1 ? 's' : ''} (${M.decision.map(x => esc(disp(x))).join(', ')}) · ${O.ok ? `${O.solver === 'pounce' ? 'POUNCE, full space' : 'reduced space'}, ${O.iters} iterations, ${O.ms.toFixed(0)} ms` : `<span style="color:var(--over)">${esc(O.msg)}</span>`}</div>`;
+  } else if (n.kind === 'ineq') {
+    const r = M.ineqVal && M.ineqVal[k], S = M.sens;
+    who += '<span class="pill opt">inequality</span>';
+    what = `<div>${M.objective ? 'Enforced by the optimiser.' : 'Checked only: there is no objective, so nothing is changed to satisfy it.'}</div>
+            <div class="eq">${esc(astStr(n.dispL))} ${n.op === '>=' ? '≥' : '≤'} ${esc(astStr(n.dispR))}</div>`;
+    if (r) what += `<div class="note">${fmt(r.a)} ${n.op === '>=' ? '≥' : '≤'} ${fmt(r.b)} · ${S && S.active[k] ? `active: one more unit of slack changes the objective by ${fmt(S.mu[k])}` : r.r <= 1e-8 ? `slack ${fmt(-r.h)}` : `<span style="color:var(--over)">violated by ${fmt(r.h)}</span>`}</div>`;
   } else if (n.kind === 'constraint') {
     const e = M.eqIndex.get(k), mv = M.matchE[e], r = M.resid[e];
     who += '<span class="pill">constraint</span>';
@@ -56,7 +69,13 @@ export function renderInspector() {
             ${r ? `<div class="note">residual ${fmt(r.a - r.b)}${mv >= 0 ? ' · ' + blockDesc(M.blockOfEq[e]) : ''}</div>` : ''}`;
   } else {
     const fixed = !!c.fixed, e = M.eqIndex.get(k);
-    if (fixed) {
+    if (c.opt) {
+      const S = M.sens, at = S && S.atBound[k];
+      who += '<span class="pill opt">optimised</span>';
+      what = M.objective ? `<div>A decision variable: the optimiser chooses its value${at ? `, which sits on its ${at === 'lo' ? 'lower' : 'upper'} bound. Moving that bound by one unit changes the objective by <b>${fmt(S.bound[k])}</b>.` : '.'}</div>`
+                         : '<div style="color:var(--under)">Marked as optimised, but the sheet has no MINIMIZE/MAXIMIZE cell, so it is held like a fixed input.</div>';
+      if (n.kind === 'formula') what += `<div class="note">Its own formula still holds: ${M.matchE[e] >= 0 ? `it now determines <b>${esc(disp(M.freeVars[M.matchE[e]]))}</b>` : '<span style="color:var(--over)">but has no unknown left (over-specified)</span>'}.</div>`;
+    } else if (fixed) {
       who += '<span class="pill fixed">fixed</span>';
       what = '<div>An input, held at its value.</div>';
       if (n.kind === 'formula') {
@@ -82,9 +101,12 @@ export function renderInspector() {
                 <div class="eq">${eqHTML(q, k)}</div><div class="note">${blockDesc(M.blockOfEq[me], disp(k))}</div>`;
       }
     }
-    val = `<div class="val"><input id="valIn" value="${finite(c.value) ? c.value : ''}" title="${fixed ? 'Fixed value' : 'Initial guess / current value'}">
-           <button id="pinBtn" title="F4">${fixed ? 'Unfix' : 'Fix'}</button></div>
-           <div class="note" style="text-align:right">${fixed ? 'spec' : 'guess / current value'}</div>`;
+    if (fixed && !c.opt && M.sens && finite(M.sens.shadow[k])) what += `<div class="note">Raising it by one unit changes the objective by <b>${fmt(M.sens.shadow[k])}</b> (everything else re-solved${M.decision.length ? ' and re-optimised' : ''}).</div>`;
+    const o = c.opt || {}, canOpt = M.objective || c.opt;
+    val = `<div class="val"><input id="valIn" value="${finite(c.value) ? c.value : ''}" title="${c.opt ? 'Starting point / optimum' : fixed ? 'Fixed value' : 'Initial guess / current value'}">
+           <button id="pinBtn" title="F4">${c.opt ? 'Fix' : fixed ? 'Unfix' : 'Fix'}</button>${canOpt ? `<button id="optBtn" title="Let the optimiser choose this value">${c.opt ? 'Stop optimising' : 'Optimise'}</button>` : ''}</div>
+           ${c.opt ? `<div class="val bnds"><input id="loIn" placeholder="lower" value="${finite(o.lo) ? o.lo : ''}" title="Lower bound (blank: none)"><input id="hiIn" placeholder="upper" value="${finite(o.hi) ? o.hi : ''}" title="Upper bound (blank: none)"></div>` : ''}
+           <div class="note" style="text-align:right">${c.opt ? 'start / optimum, bounds' : fixed ? 'spec' : 'guess / current value'}</div>`;
   }
   what += loweredHTML(k);
   $('inspect').innerHTML = who + '</div></div><div class="what">' + what + '</div><div>' + val + '</div>';
@@ -92,6 +114,16 @@ export function renderInspector() {
   if (vi) {
     vi.addEventListener('keydown', ev => { if (ev.key === 'Enter') setValue(k, parseFloat(vi.value)); if (ev.key === 'Escape') vi.blur(); ev.stopPropagation(); });
     $('pinBtn').onclick = () => togglePin(k);
+    const ob = $('optBtn'); if (ob) ob.onclick = () => setOpt(k, !c.opt);
+    const lo = $('loIn'), hi = $('hiIn');
+    const num = el => el.value.trim() === '' ? null : parseFloat(el.value);
+    for (const el of [lo, hi].filter(Boolean)) el.addEventListener('keydown', ev => {
+      ev.stopPropagation();
+      if (ev.key !== 'Enter') return;
+      const a = num(lo), b = num(hi);
+      if ((a != null && !finite(a)) || (b != null && !finite(b))) return;
+      setOpt(k, true, a, b);
+    });
   }
   $('inspect').querySelectorAll('.r[data-k]').forEach(s => s.onclick = () => select(s.dataset.k, 'value'));
 }

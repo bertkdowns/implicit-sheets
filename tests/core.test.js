@@ -100,3 +100,106 @@ test('sheet files round-trip and reject bad input', async () => {
   assert.throws(() => fromFile('{"format":"implicit-sheet","version":1,"sheet":{"a1":{}}}'), /Bad cell a1/);
   assert.deepEqual(fromFile('{"format":"implicit-sheet","version":1,"sheet":{"A1":{"value":null,"x":1}}}').sheet, { A1: {} });
 });
+
+// ---------------------------------------------------------------- optimisation
+const { parseOpt, optText } = await import('../src/core/util.js');
+const { kindOf } = await import('../src/core/structure.js');
+const { toFile, fromFile } = await import('../src/core/file.js');
+const optimiseSheet = (cells, mode = 'newton') => { setSheet(cells); setModel(buildModel()); runSolve(mode); return model; };
+
+test('objective, inequality and opt syntax', () => {
+  assert.equal(kindOf({ formula: 'MINIMIZE(a*b)' }), 'objective');
+  assert.equal(kindOf({ formula: 'maximise(a)' }), 'objective');
+  assert.equal(kindOf({ formula: 'v <= 1.5' }), 'ineq');
+  assert.equal(kindOf({ formula: 'a >= b' }), 'ineq');
+  assert.equal(kindOf({ formula: '1 + MINIMIZE(a)' }), 'error');
+  assert.deepEqual(parseOpt('opt'), {});
+  assert.deepEqual(parseOpt('opt 0.01..0.2'), { lo: 0.01, hi: 0.2 });
+  assert.deepEqual(parseOpt('opt ..5'), { hi: 5 });
+  assert.deepEqual(parseOpt('optimise [0, 1e3]'), { lo: 0, hi: 1000 });
+  assert.equal(parseOpt('opt 2..1'), false);
+  assert.equal(parseOpt('D*2'), null);
+  assert.equal(optText({ lo: 0.0123456789 }), 'opt 0.0123456789..');
+  const M = optimiseSheet({ A1: { name: 'x', value: 1, fixed: true }, A2: { formula: 'MINIMIZE(x)' }, A3: { formula: 'MAXIMIZE(x)' } });
+  assert.match(M.nodes.A3.err, /only one objective/);
+});
+
+test('reduced space: bounds and their prices', () => {
+  const cells = () => ({
+    A1: { name: 'x', value: 0, fixed: true, opt: {} },
+    A2: { name: 'y', formula: '(x-3)^2 + 1' },
+    A3: { formula: 'MINIMIZE(y)' } });
+  let M = optimiseSheet(cells());
+  assert.ok(M.opt.ok, M.opt.msg);
+  close(sheet.A1.value, 3, 1e-6);
+  const c = cells(); c.A1.opt = { hi: 2 };
+  M = optimiseSheet(c);
+  assert.equal(sheet.A1.value, 2);
+  assert.equal(M.sens.atBound.A1, 'hi');
+  close(M.sens.bound.A1, -2, 1e-5);                // d/dx (x-3)^2 at x = 2
+  // structurally, decision variables are fixed: the sheet stays square
+  assert.equal(M.unmatchedVars.length, 0);
+});
+
+test('reduced space: active inequality and its multiplier', () => {
+  const M = optimiseSheet({
+    A1: { name: 'x', value: 0.5, fixed: true, opt: { lo: 0 } },
+    A2: { name: 'y', value: 0.5, fixed: true, opt: { lo: 0 } },
+    A3: { name: 'area', formula: 'x*y' },
+    A4: { formula: 'MAXIMIZE(area)' },
+    A5: { name: 'perim', formula: 'x + y <= 2' } });
+  assert.ok(M.opt.ok, M.opt.msg);
+  close(sheet.A1.value, 1, 1e-6); close(sheet.A2.value, 1, 1e-6);
+  assert.ok(M.sens.active.A5);
+  close(M.sens.mu.A5, 1, 1e-4);                    // area = (1 + ε/2)², d/dε = 1
+});
+
+test('unbounded objective is reported and the sheet is left where it was', () => {
+  const M = optimiseSheet({
+    A1: { name: 'x', value: 0.5, fixed: true, opt: {} },
+    A2: { formula: 'MAXIMIZE(x*x)' } });
+  assert.equal(M.opt.ok, false);
+  assert.equal(sheet.A1.value, 0.5);
+  assert.equal(M.sens, null);
+});
+
+test('demo pipe sizing: optimum, active velocity limit, shadow prices', () => {
+  loadDemo();
+  sheet.A9.opt = { lo: 0.01, hi: 0.2 };            // D
+  let M = optimiseSheet(sheet);
+  assert.ok(M.opt.ok, M.opt.msg);
+  close(sheet.A9.value, 0.0448688, 1e-4);
+  assert.ok(!M.sens.active.D12);
+  // envelope theorem: d(cost*)/d(price) = energy used = W/1000 * hours
+  close(M.sens.shadow.D4, sheet.D7.value / 1000 * sheet.D5.value, 1e-4);
+  sheet.D4.value = 0.2;                            // cheaper power: smaller pipe, faster flow, vmax binds
+  M = optimiseSheet(sheet);
+  assert.ok(M.opt.ok, M.opt.msg);
+  close(sheet.A11.value, 1.5, 1e-5);
+  assert.ok(M.sens.active.D12);
+  assert.ok(M.sens.mu.D12 < 0);                    // more allowed velocity, lower cost
+  // infeasible: a pipe this small cannot keep v ≤ 1.5
+  sheet.A9.opt = { lo: 0.01, hi: 0.04 };
+  M = optimiseSheet(sheet);
+  assert.equal(M.opt.ok, false);
+  assert.match(M.opt.msg, /infeasible.*vmax/);
+});
+
+test('.nl export with an objective, inequalities and bounds', () => {
+  loadDemo();
+  sheet.A9.opt = { lo: 0.01, hi: 0.2 };
+  const M = optimiseSheet(sheet);
+  const eqIdx = M.blocks.flatMap(b => b.eqs), keys = [...M.blocks.flatMap(b => b.vars.map(v => M.freeVars[v])), ...M.decision];
+  const on = M.nodes[M.objective];
+  const nl = writeNL(M, eqIdx, keys, { objective: { ast: on.ast, sense: 'max' }, ineqs: [{ lhs: M.nodes.D12.lhs, rhs: M.nodes.D12.rhs, op: '<=' }], bounds: { A9: { lo: 0.01, hi: 0.2 } } });
+  assert.match(nl, /^O0 1$/m);
+  const r = nl.split('\n'), ri = r.indexOf('r'), m = Number(r[1].trim().split(/\s+/)[1]);
+  assert.equal(r[ri + m], '1 0');                  // the inequality row comes last: body ≤ 0
+  assert.ok(r.slice(r.indexOf('b') + 1).includes('0 0.01 0.2'));
+});
+
+test('sheet files keep decision variables; version 1 files still load', () => {
+  const cells = { A1: { name: 'D', value: 0.05, fixed: true, opt: { lo: 0.01, hi: 0.2, junk: 'x' } } };
+  assert.deepEqual(fromFile(toFile({ sheet: cells })).sheet.A1, { name: 'D', value: 0.05, fixed: true, opt: { lo: 0.01, hi: 0.2 } });
+  assert.deepEqual(fromFile('{"format":"implicit-sheet","version":1,"sheet":{"A1":{"value":2,"fixed":true}}}').sheet.A1, { value: 2, fixed: true });
+});

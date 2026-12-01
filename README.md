@@ -137,6 +137,53 @@ WebAssembly build doesn't accept declared pairs. The result is then polished wit
 Newton step and checked against every equation. You can also send the whole sheet to
 POUNCE as one problem. The last `.nl` file and the solver result are viewable in the side panel.
 
+### 8. Optimisation
+
+An optimisation problem is the same sheet with three additions:
+
+- **An objective cell:** `MINIMIZE(expr)` or `MAXIMIZE(expr)`. Its value column shows the
+  objective. A sheet has at most one.
+- **Decision variables:** a fixed value the optimiser may change. Type `opt` or
+  `opt 0.01..0.2` in the formula column of a value cell, press `F4` until the value turns
+  orange (fixed → free → optimised), or use the inspector's *Optimise* button. Its formula
+  column then shows its bounds, `opt ∈ [0.01, 0.2]`.
+- **Inequalities:** `a <= b` or `a >= b` cells. Without an objective they are only checked.
+
+Decision variables count as **fixed** during the structural analysis. Matching, blocks
+and the over/under-specified warnings therefore all work as before, and the model stays
+square. An optimised cell is a spec you have freed without giving it an equation to take
+its place; the objective fills that gap instead. The side panel's model summary counts
+them as "optimised".
+
+There are two ways to solve:
+
+- **Full space, POUNCE** (Auto and POUNCE modes): the whole sheet goes to POUNCE as one NLP.
+  The `.nl` file holds every equation, the inequalities as one-sided rows, bounds on the
+  decision variables, and the objective with its sense.
+- **Reduced space** (Newton-only mode, or when POUNCE is not loaded or fails): an
+  augmented-Lagrangian loop around a projected BFGS search over the decision variables
+  only. Every function evaluation is the ordinary block-by-block square solve.
+
+Either way, the final point is re-solved as a square system, so every equation holds
+exactly. An infeasible or unbounded problem is reported, and the sheet goes back to where
+it started.
+
+**Sensitivities.** At the solution the sheet works out how the objective responds to each
+fixed input, holding the optimiser's choices to first order (envelope theorem):
+
+- `∂obj` per unit of each input, shown in the diagnostics column and listed in the side panel;
+- for an active inequality, the objective change per unit of extra slack;
+- for a decision variable sitting on a bound, the objective change per unit move of that bound.
+
+These come from finite differences of the square solve plus a small least-squares solve for
+the multipliers. They don't depend on which optimiser ran, and they appear even when nothing
+is optimised yet.
+
+> Pipe demo: type `opt 0.01..0.2` in D's formula column. The sheet chooses the diameter that
+> minimises pipe cost plus pumping cost. Lower the electricity price to 0.2 and the
+> velocity limit `v <= 1.5` becomes active. The sheet then reports what relaxing the limit
+> would save per m/s.
+
 ## Limitations
 
 - **Structure isn't numerics.** A structurally sound block can still have a singular
@@ -147,6 +194,11 @@ POUNCE as one problem. The last `.nl` file and the solver result are viewable in
 - **Changed specifications ripple.** Fixing an output can turn a whole section into
   a downstream consequence of another. The moved formulas show this locally; a
   view of what is upstream and downstream of a cell would show it across the whole sheet.
+- **Optimisation with MIN/MAX/ABS/IF** is a problem with complementarity constraints.
+  POUNCE gets the complementarity penalty added to the objective with a fixed weight, and
+  the final square re-solve makes the pairs exact. Either optimiser can still stop at a
+  point that isn't locally optimal. Like any local NLP method, it finds *a* local optimum
+  near the starting values.
 - **Mockup shortcuts:** finite-difference Jacobians, dense linear algebra, and a full
   re-analysis on every edit. That's fine for a few hundred cells, not for large models.
 
@@ -196,6 +248,7 @@ src/
     nl.js               AMPL .nl export
     pounce.js           WASI host and loader for POUNCE, block solve via .nl
     driver.js           per-block choice of Newton or POUNCE, in solve order
+    optimise.js         objective / decision variables: POUNCE full space, reduced-space fallback, sensitivities
   ui/
     config.js           columns and grid size
     dom.js              DOM handles, toast

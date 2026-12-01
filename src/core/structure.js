@@ -11,7 +11,7 @@ export function kindOf(c) {
   if (c.formula && c.formula.trim()) {
     const p = parseCached(c.formula.trim());
     if (p.err) return 'error';
-    return p.ast.t === 'eq' ? 'constraint' : 'formula';
+    return { eq: 'constraint', obj: 'objective', ineq: 'ineq' }[p.ast.t] || 'formula';
   }
   if (finite(c.value)) return 'number';
   if (c.name && c.name.trim()) return 'label';
@@ -19,6 +19,10 @@ export function kindOf(c) {
 }
 export const isVarKind = n => n && (n.kind === 'number' || n.kind === 'formula');
 export const isUnknownKind = n => isVarKind(n) || (n && n.kind === 'aux');
+// cells that hold an equation-like formula (their non-smooth parts become hidden equations)
+const HAS_EXPR = new Set(['formula', 'constraint', 'objective', 'ineq']);
+// a decision variable: a fixed cell the optimiser may change, within optional bounds
+export const isDecision = c => !!(c && c.fixed && c.opt);
 
 export function buildModel(fixedOverride, dry) {
   const warnings = new Set();
@@ -46,6 +50,12 @@ export function buildModel(fixedOverride, dry) {
       if (kd === 'formula') {
         const disp = resolve(p.ast, names), lw = lowerCell(k, [disp]);
         nodes[k] = { kind: 'formula', src, disp, ast: lw.out[0], aux: lw.aux, auxEqs: lw.eqs };
+      } else if (kd === 'objective') {
+        const disp = resolve(p.ast.x, names), lw = lowerCell(k, [disp]);
+        nodes[k] = { kind: 'objective', sense: p.ast.sense, src, disp, ast: lw.out[0], aux: lw.aux, auxEqs: lw.eqs };
+      } else if (kd === 'ineq') {
+        const dl = resolve(p.ast.lhs, names), dr = resolve(p.ast.rhs, names), lw = lowerCell(k, [dl, dr]);
+        nodes[k] = { kind: 'ineq', op: p.ast.op, src, dispL: dl, dispR: dr, lhs: lw.out[0], rhs: lw.out[1], aux: lw.aux, auxEqs: lw.eqs };
       } else {
         const dl = resolve(p.ast.lhs, names), dr = resolve(p.ast.rhs, names), lw = lowerCell(k, [dl, dr]);
         nodes[k] = { kind: 'constraint', src, dispL: dl, dispR: dr, lhs: lw.out[0], rhs: lw.out[1], aux: lw.aux, auxEqs: lw.eqs };
@@ -55,14 +65,14 @@ export function buildModel(fixedOverride, dry) {
   const cellKeys = Object.keys(nodes).sort(cellOrder);
   const eqRefSets = n => {
     const own = new Set();
-    if (n.kind === 'formula') refsOf(n.ast, own); else { refsOf(n.lhs, own); refsOf(n.rhs, own); }
+    if (n.ast) refsOf(n.ast, own); else { refsOf(n.lhs, own); refsOf(n.rhs, own); }
     const aux = n.auxEqs.map(ae => { const s = new Set(); if (ae.kind === 'comp') { refsOf(ae.u, s); refsOf(ae.v, s); } else { refsOf(ae.lhs, s); refsOf(ae.rhs, s); } return s; });
     return { own, aux };
   };
   for (const k of cellKeys) { const n = nodes[k]; if (n.aux) n.aux.forEach(a => nodes[a.key] = { kind: 'aux', meta: a, owner: k }); }
   for (const k of cellKeys) {
     const n = nodes[k];
-    if (n.kind !== 'formula' && n.kind !== 'constraint') continue;
+    if (!HAS_EXPR.has(n.kind)) continue;
     const { own, aux } = eqRefSets(n);
     for (const set of [own, ...aux]) for (const r of set) {
       const rn = nodes[r];
@@ -71,6 +81,16 @@ export function buildModel(fixedOverride, dry) {
     }
     if (n.err) n.aux.forEach(a => delete nodes[a.key]);
   }
+  // optimisation: one objective, any number of inequalities, decision variables marked on fixed cells
+  let objective = null;
+  const ineqs = [];
+  for (const k of cellKeys) {
+    const n = nodes[k];
+    if (n.err) continue;
+    if (n.kind === 'objective') { if (objective) n.err = `only one objective allowed (${objective} is the objective)`; else objective = k; }
+    if (n.kind === 'ineq') ineqs.push(k);
+  }
+  const decision = cellKeys.filter(k => isVarKind(nodes[k]) && isDecision(sheet[k]));
   const isFixed = k => (fixedOverride && k in fixedOverride) ? fixedOverride[k] : !!sheet[k].fixed;
   const freeVars = Object.keys(nodes).filter(k => nodes[k].kind === 'aux' || (isVarKind(nodes[k]) && !isFixed(k))).sort(cellOrder);
   const vIdx = new Map(freeVars.map((k, i) => [k, i]));
@@ -81,9 +101,9 @@ export function buildModel(fixedOverride, dry) {
   };
   for (const k of cellKeys) {
     const n = nodes[k];
-    if ((n.kind !== 'formula' && n.kind !== 'constraint') || n.err) continue;
+    if (!HAS_EXPR.has(n.kind) || n.err) continue;
     const { own, aux } = eqRefSets(n);
-    addEq(k, n.kind, n, own, n.kind === 'formula' ? k : null, k);
+    if (n.kind === 'formula' || n.kind === 'constraint') addEq(k, n.kind, n, own, n.kind === 'formula' ? k : null, k);
     n.auxEqs.forEach((ae, i) => addEq(`${k}~${i + 1}`, ae.kind, ae, aux[i], null, k));
   }
   const E = eqs.length, V = freeVars.length;
@@ -158,7 +178,8 @@ export function buildModel(fixedOverride, dry) {
 
   if (!dry) { const lm = {}; eqs.forEach((q, e) => { if (matchE[e] >= 0) lm[q.id] = freeVars[matchE[e]]; }); setLastMatch(lm); }
   return { nodes, names, handles, dupNames, shadowed, freeVars, vIdx, eqs, eqIndex, varAdj, matchE, matchV, eqPart, varPart, blocks, blockOfEq,
-           unmatchedEqs, unmatchedVars, nVars, nAux, warnings: [...warnings], blockStatus: [], resid: [] };
+           unmatchedEqs, unmatchedVars, nVars, nAux, objective, ineqs, decision,
+           warnings: [...warnings], blockStatus: [], resid: [], opt: null };
 }
 
 // fixed cells touching an over-determined equation: freeing any one removes one excess equation

@@ -1,8 +1,8 @@
 // Side panel: model summary, solve order, solver details, incidence matrix.
 
-import { lastNL, model, view } from '../core/state.js';
+import { lastNL, model, sheet, view } from '../core/state.js';
 import { overCandidates, underCandidates } from '../core/structure.js';
-import { auxOwner, esc, isAux } from '../core/util.js';
+import { auxOwner, esc, finite, fmt, isAux } from '../core/util.js';
 import { pounce } from '../solve/pounce.js';
 import { select } from './app.js';
 import { BLOCK_COLORS } from './config.js';
@@ -30,7 +30,8 @@ export function renderSide() {
     `<div class="stat"><div class="n">${M.nVars}</div><div class="l">variables</div></div>` +
     `<div class="stat"><div class="n">${M.nVars - (V - M.nAux)}</div><div class="l">fixed</div></div>` +
     `<div class="stat"><div class="n">${E - M.nAux}</div><div class="l">equations${M.nAux ? ` <span title="hidden: ${M.nAux} lowering variables and equations">+${M.nAux}</span>` : ''}</div></div>` +
-    `<div class="stat"><div class="n" style="color:${dof === 0 ? 'var(--ok)' : dof > 0 ? 'var(--under)' : 'var(--over)'}">${dof > 0 ? '+' : ''}${dof}</div><div class="l">DOF</div></div></div>`;
+    `<div class="stat"><div class="n" style="color:${dof === 0 ? 'var(--ok)' : dof > 0 ? 'var(--under)' : 'var(--over)'}">${dof > 0 ? '+' : ''}${dof}</div><div class="l">DOF</div></div>` +
+    (M.decision.length ? `<div class="stat"><div class="n" style="color:var(--opt)">${M.decision.length}</div><div class="l">optimised</div></div>` : '') + '</div>';
   const no = M.unmatchedEqs.length, nu = M.unmatchedVars.length;
   if (no) h += `<div class="status over"><b>Over-specified:</b> ${no} equation${no > 1 ? 's' : ''} (${M.unmatchedEqs.map(e => esc(disp(M.eqs[e].owner))).join(', ')}) can't be assigned to any unknown. Free one of these fixed cells:<div class="chips">${overCandidates(M).map(chip).join('')}</div></div>`;
   if (nu) h += `<div class="status under"><b>Under-specified:</b> ${nu} unknown${nu > 1 ? 's have' : ' has'} no equation. Fix one of:<div class="chips">${underCandidates(M).map(chip).join('')}</div></div>`;
@@ -39,6 +40,7 @@ export function renderSide() {
     h += `<div class="status"><b style="color:var(--ok)">Structurally square ✓</b> ${M.solved ? (bad ? `· <span style="color:var(--over)">${M.whole ? 'POUNCE did not converge' : bad + ' block(s) failed'}</span>` : `· solved in ${M.solveMs.toFixed(1)} ms`) : '· not solved yet'}</div>`;
   }
   if (M.warnings.length) h += `<div class="warn" style="margin-top:6px">${M.warnings.map(esc).join('<br>')}</div>`;
+  h += optimisationHTML(M);
 
   h += `<h2>Solve order (${M.blocks.length} blocks)</h2>`;
   if (M.whole) h += `<div class="note" style="margin-bottom:4px">Whole sheet sent to POUNCE as one NLP: ${esc(M.whole.msg)}${M.whole.iters != null ? `, ${M.whole.iters} iterations` : ''}.</div>`;
@@ -63,6 +65,7 @@ export function renderSide() {
   h += '<h2>Incidence, block-triangular order</h2><div class="inc">' + incidenceSVG(M) + '</div>';
   h += `<h2>Legend</h2><div class="legend">
     <span class="sw" style="color:var(--fixed);font-weight:700;text-align:right;padding-right:3px">2.5</span><span>blue value = fixed (input or spec)</span>
+    <span class="sw" style="color:var(--opt);font-weight:700;text-align:right;padding-right:3px">2.5</span><span>orange value = optimised (decision variable)</span>
     <span class="sw" style="color:var(--moved);font-weight:700">D ⟹</span><span>formula shown where it now applies, and where it came from</span>
     <span class="sw" style="color:var(--moved);font-weight:700">→ D</span><span>this cell's formula has moved to D (hover to see it)</span>
     <span class="sw" style="box-shadow:inset 3px 0 0 ${BLOCK_COLORS[0]}"></span><span>part of an algebraic loop (solved together)</span>
@@ -75,11 +78,47 @@ export function renderSide() {
     <p>Formulas use names directly (<code>f*(L/D)*rho*v^2/2</code>). Names are case-sensitive. A name that looks like an address (<code>T1</code>) wins; write <code>$T$1</code> for the cell.</p>
     <p><code>F4</code> fix/unfix. <code>Del</code> clears the field. Clearing a fixed formula cell's value un-fixes it. <code>Ctrl/Cmd+Z</code> undo.</p>
     <p>Non-smooth: <code>MIN</code>, <code>MAX</code>, <code>ABS</code>, <code>IF(a &gt; b, then, else)</code>.</p>
+    <p>Optimisation: one cell with <code>MINIMIZE(expr)</code> or <code>MAXIMIZE(expr)</code>; inequality cells <code>a &lt;= b</code>; decision variables by typing <code>opt</code> or <code>opt 0.01..0.2</code> in a value cell's formula column (or <code>F4</code>: fixed → free → optimised).</p>
   </div>`;
   $('side').innerHTML = h;
   $('side').querySelectorAll('[data-k]').forEach(el => el.onclick = () => {
     if (el.dataset.act === 'pin') { select(el.dataset.k, 'value'); togglePin(el.dataset.k); } else select(el.dataset.k, 'value');
   });
+}
+
+// the Optimisation section: objective, decision variables, active constraints, sensitivities
+function optimisationHTML(M) {
+  if (!M.objective && !M.decision.length && !M.ineqs.length) return '';
+  const on = M.objective && M.nodes[M.objective], O = M.opt, S = M.sens;
+  let h = '<h2>Optimisation</h2>';
+  if (!on) {
+    h += `<div class="status under">${M.decision.length ? 'Cells are marked <b>opt</b> but' : 'Inequalities are checked, but'} there is no objective. Add a cell with <code>MINIMIZE(expr)</code> or <code>MAXIMIZE(expr)</code>.</div>`;
+    return h;
+  }
+  if (on.err) return h + `<div class="status over">${esc(on.err)}</div>`;
+  h += `<div class="status"><b>${on.sense === 'max' ? 'Maximise' : 'Minimise'} ${esc(disp(M.objective))}</b> = <b style="color:var(--opt)">${fmt(M.objVal)}</b>`;
+  if (!M.decision.length) h += '<br><span class="note">No decision variables yet. Type <code>opt</code> or <code>opt lo..hi</code> in the formula column of a value cell.</span>';
+  else if (!O) h += '<br><span style="color:var(--over)">Not optimised: the sheet is not structurally square.</span>';
+  else h += ` · ${O.ok ? `<span style="color:var(--ok)">optimal ✓</span> ${O.solver === 'pounce' ? '<span class="pc">POUNCE</span> full space' : 'reduced space'}, ${O.iters} it, ${O.ms.toFixed(0)} ms` : `<span style="color:var(--over)">${esc(O.msg)}</span>`}`;
+  h += '</div>';
+  if (M.decision.length) {
+    h += '<div class="blocks">' + M.decision.map(k => {
+      const o = sheet[k].opt || {}, at = S && S.atBound[k];
+      return `<div class="blk" data-k="${k}"><span class="sw" style="background:var(--opt)"></span><span class="vs">${esc(disp(k))} = ${fmt(sheet[k].value)}</span>
+        <span class="st">[${o.lo != null ? fmt(o.lo) : '−∞'}, ${o.hi != null ? fmt(o.hi) : '∞'}]${at ? ` · at ${at === 'lo' ? 'lower' : 'upper'}` : ''}</span></div>`;
+    }).join('') + '</div>';
+  }
+  const act = S ? Object.keys(S.mu) : [];
+  if (act.length) h += `<div class="note" style="margin-top:4px">Active: ${act.map(k => `<b>${esc(disp(k))}</b> (∂obj/∂slack ${fmt(S.mu[k])})`).join(', ')}</div>`;
+  if (S) {
+    const rows = Object.entries(S.shadow).filter(([, v]) => finite(v) && v !== 0).sort((a, b) => Math.abs(b[1] * (sheet[b[0]].value || 1)) - Math.abs(a[1] * (sheet[a[0]].value || 1))).slice(0, 10);
+    if (rows.length) {
+      h += `<details open><summary>Sensitivities: ∂${esc(disp(M.objective))}/∂input</summary><div class="note">Change in the objective per unit increase of each fixed input, with everything else re-solved${M.decision.length ? ' and re-optimised' : ''}. Largest relative effect first.</div><div class="blocks">`;
+      h += rows.map(([k, v]) => `<div class="blk" data-k="${k}"><span class="vs">${esc(disp(k))}</span><span class="st">${fmt(v)}</span></div>`).join('');
+      h += '</div></details>';
+    }
+  }
+  return h;
 }
 
 export function incidenceSVG(M) {

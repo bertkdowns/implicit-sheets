@@ -23,3 +23,18 @@ export function fmt(v) {
   if (a < 1e-3 || a >= 1e7) return v.toExponential(3).replace(/\.?0+e/, 'e');
   return String(parseFloat(v.toPrecision(6)));
 }
+// "opt", "opt 0.01..0.2", "opt ..5", "opt [0, 1]" -> {lo?, hi?}; null if not an opt spec; false if malformed
+export function parseOpt(src) {
+  const m = /^opt(?:imi[sz]e)?\b\s*(.*)$/i.exec(src.trim());
+  if (!m) return null;
+  const rest = m[1].trim().replace(/^\[|\]$/g, '').trim();
+  if (!rest) return {};
+  const b = /^([^.,\s]*|[+-]?\d*\.\d+(?:e[+-]?\d+)?|[+-]?\d+(?:e[+-]?\d+)?)\s*(?:\.\.|,|\bto\b)\s*(.*)$/i.exec(rest);
+  if (!b) return false;
+  const lo = b[1].trim(), hi = b[2].trim(), out = {};
+  if (lo) { if (!NUM_RE.test(lo)) return false; out.lo = parseFloat(lo); }
+  if (hi) { if (!NUM_RE.test(hi)) return false; out.hi = parseFloat(hi); }
+  if (out.lo != null && out.hi != null && out.lo > out.hi) return false;
+  return out;
+}
+export const optText = o => 'opt' + (o.lo != null || o.hi != null ? ` ${o.lo != null ? o.lo : ''}..${o.hi != null ? o.hi : ''}` : '');

@@ -1,13 +1,13 @@
 :root{
   --bg:#f6f6f3; --panel:#ffffff; --ink:#1c1c1f; --muted:#6b6b72; --faint:#a3a3aa; --line:#dddcd7; --grid:#e9e8e4;
-  --head:#efeeea; --sel:#1f5fbf; --fixed:#1f5fbf; --moved:#7a3fc2;
+  --head:#efeeea; --sel:#1f5fbf; --fixed:#1f5fbf; --moved:#7a3fc2; --opt:#b4530d;
   --over-bg:#fde6e3; --over:#c0392b; --under-bg:#fff2cf; --under:#9a6200; --ok:#1d7a46;
   --chip:#f1f0ec;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --bg:#17171a; --panel:#1f1f23; --ink:#ececf0; --muted:#9a9aa3; --faint:#62626a; --line:#34343a; --grid:#2b2b30;
-    --head:#26262b; --sel:#6ea2ff; --fixed:#7fb0ff; --moved:#b58cff;
+    --head:#26262b; --sel:#6ea2ff; --fixed:#7fb0ff; --moved:#b58cff; --opt:#ffa463;
     --over-bg:#3d2020; --over:#ff8a7a; --under-bg:#3a3018; --under:#f0c060; --ok:#5fd08f; --chip:#2a2a30;
   }
 }
@@ -39,6 +39,8 @@ label.chk{display:flex;gap:5px;align-items:center;color:var(--muted)}
 .inspect .eq .r.free{color:var(--ink)}
 .inspect .eq .r.hot{background:var(--moved);color:#fff;border-radius:3px;padding:0 2px}
 .inspect .val{display:flex;gap:6px;align-items:center}
+.inspect .val.bnds{margin-top:4px}
+.inspect .val.bnds input{width:80px}
 .inspect .val input{width:120px;font:13px ui-monospace,monospace;padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink);text-align:right}
 .pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11.5px;font-weight:600;background:var(--chip);color:var(--muted);white-space:nowrap}
 .pill.fixed{background:color-mix(in srgb,var(--fixed) 15%,transparent);color:var(--fixed)}
@@ -91,6 +93,14 @@ table#grid{border-collapse:collapse;table-layout:fixed;user-select:none}
 #grid td.fform .from{color:var(--moved);font-weight:700;font-family:system-ui,sans-serif;font-size:11px;margin-right:3px}
 #grid td.fform .tag{color:var(--moved);font-weight:700;font-style:normal;font-family:system-ui,sans-serif;font-size:11px;margin-right:4px}
 #grid td.fform .tag.x{color:var(--over)}
+#grid td.fform .tag.opt{color:var(--opt)}
+#grid td.fform .optr{color:var(--opt)}
+#grid td.fval.opt{color:var(--opt);font-weight:600}
+#grid td.fval.opt::before{content:"";position:absolute;left:0;top:0;border-style:solid;border-width:6px 6px 0 0;border-color:var(--opt) transparent transparent transparent}
+#grid td.fval.objv{font-weight:700;color:var(--opt)}
+#grid td.fval.con.ok.active{color:var(--opt);font-style:normal;font-weight:600}
+#grid td.fdiag .bad{color:var(--over)}
+.pill.opt{background:color-mix(in srgb,var(--opt) 15%,transparent);color:var(--opt)}
 #grid td.fform .hint{color:var(--under);font-family:system-ui,sans-serif;font-style:italic}
 #grid td.fform.nonsmooth::after{content:"⊥";position:absolute;right:4px;top:3px;font-size:10px;color:var(--moved);font-style:normal}
 #grid td.over{background:var(--over-bg)}
