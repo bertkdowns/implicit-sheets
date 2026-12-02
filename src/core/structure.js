@@ -1,7 +1,7 @@
 // Structural analysis: cells -> equations and unknowns, maximum matching,
 // Dulmage–Mendelsohn decomposition, and block triangularisation (Tarjan).
 
-import { parseCached, refsOf, resolve } from './formula.js';
+import { expandRanges, parseCached, refsOf, resolve } from './formula.js';
 import { lowerCell } from './lowering.js';
 import { lastMatch, setLastMatch, sheet } from './state.js';
 import { ADDR_RE, cellOrder, dollar, finite, handleOf, isAux } from './util.js';
@@ -21,6 +21,8 @@ export const isVarKind = n => n && (n.kind === 'number' || n.kind === 'formula')
 export const isUnknownKind = n => isVarKind(n) || (n && n.kind === 'aux');
 // cells that hold an equation-like formula (their non-smooth parts become hidden equations)
 const HAS_EXPR = new Set(['formula', 'constraint', 'objective', 'ineq']);
+// the cells a range contributes: numbers and formulas (and broken formulas, so the error shows)
+const IN_RANGE = new Set(['number', 'formula', 'error']);
 // a decision variable: a fixed cell the optimiser may change, within optional bounds
 export const isDecision = c => !!(c && c.fixed && c.opt);
 
@@ -45,19 +47,21 @@ export function buildModel(fixedOverride, dry) {
     if (!kd) continue;
     if (kd === 'label' || kd === 'number') { nodes[k] = { kind: kd }; continue; }
     const src = c.formula.trim(), p = parseCached(src);
+    // ranges keep only cells with a value or a formula (blank and text cells are skipped, as in Excel)
+    const flat = a => expandRanges(a, r => IN_RANGE.has(kindOf(sheet[r])));
     if (p.err) { nodes[k] = { kind: 'error', msg: p.err }; continue; }
     try {
       if (kd === 'formula') {
-        const disp = resolve(p.ast, names), lw = lowerCell(k, [disp]);
+        const disp = resolve(p.ast, names), lw = lowerCell(k, [flat(disp)]);
         nodes[k] = { kind: 'formula', src, disp, ast: lw.out[0], aux: lw.aux, auxEqs: lw.eqs };
       } else if (kd === 'objective') {
-        const disp = resolve(p.ast.x, names), lw = lowerCell(k, [disp]);
+        const disp = resolve(p.ast.x, names), lw = lowerCell(k, [flat(disp)]);
         nodes[k] = { kind: 'objective', sense: p.ast.sense, src, disp, ast: lw.out[0], aux: lw.aux, auxEqs: lw.eqs };
       } else if (kd === 'ineq') {
-        const dl = resolve(p.ast.lhs, names), dr = resolve(p.ast.rhs, names), lw = lowerCell(k, [dl, dr]);
+        const dl = resolve(p.ast.lhs, names), dr = resolve(p.ast.rhs, names), lw = lowerCell(k, [flat(dl), flat(dr)]);
         nodes[k] = { kind: 'ineq', op: p.ast.op, src, dispL: dl, dispR: dr, lhs: lw.out[0], rhs: lw.out[1], aux: lw.aux, auxEqs: lw.eqs };
       } else {
-        const dl = resolve(p.ast.lhs, names), dr = resolve(p.ast.rhs, names), lw = lowerCell(k, [dl, dr]);
+        const dl = resolve(p.ast.lhs, names), dr = resolve(p.ast.rhs, names), lw = lowerCell(k, [flat(dl), flat(dr)]);
         nodes[k] = { kind: 'constraint', src, dispL: dl, dispR: dr, lhs: lw.out[0], rhs: lw.out[1], aux: lw.aux, auxEqs: lw.eqs };
       }
     } catch (e) { nodes[k] = { kind: 'error', msg: e.message }; }

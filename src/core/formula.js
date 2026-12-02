@@ -42,12 +42,12 @@ export function parseFormula(src) {
   function primary() {
     const tk = toks[p]; if (!tk) throw new Error('Unexpected end of formula');
     if (tk.t === 'num') { p++; return { t: 'num', v: tk.v }; }
-    // ranges take addresses only: A4:A8, $A$4:$A$8
-    const addrOf = t => t && (t.t === 'ref' ? t.v : t.t === 'id' && ADDR_RE.test(t.v) ? t.v : null);
+    // a range: two cells joined by ':' (A4:A8, $A$4:$A$8, a4:a8, or names: first:last), resolved later
+    const endOf = t => t && (t.t === 'ref' ? { t: 'ref', r: t.v } : t.t === 'id' ? { t: 'word', w: t.v } : null);
     if ((tk.t === 'ref' || tk.t === 'id') && toks[p + 1] && toks[p + 1].t === 'op' && toks[p + 1].v === ':') {
-      const a = addrOf(tk), b = addrOf(toks[p + 2]);
-      if (!a || !b) throw new Error('Ranges need two addresses, e.g. A4:A8');
-      p += 3; return { t: 'range', a, b };
+      const a = endOf(tk), b = endOf(toks[p + 2]);
+      if (!b || (toks[p + 3] && toks[p + 3].t === 'op' && toks[p + 3].v === '(')) throw new Error('Ranges need two cells, e.g. A4:A8');
+      p += 3; return { t: 'range', ra: a, rb: b };
     }
     if (tk.t === 'ref') { p++; return { t: 'ref', r: tk.v }; }
     if (tk.t === 'id') {
@@ -128,6 +128,25 @@ export function resolve(n, names) {
     case 'bin': case 'cmp': return { ...n, l: resolve(n.l, names), r: resolve(n.r, names) };
     case 'obj': return { ...n, x: resolve(n.x, names) };
     case 'fn': return { ...n, args: n.args.map(a => resolve(a, names)) };
+    case 'range': return { t: 'range', a: rangeEnd(n.ra, names), b: rangeEnd(n.rb, names) };
+    default: return n;
+  }
+}
+// a range end is a cell: a name, else an address in either case ($A$4 is always the address)
+function rangeEnd(e, names) {
+  if (e.t === 'ref') return e.r;
+  if (names.has(e.w)) return names.get(e.w);
+  if (ADDR_RE.test(e.w.toUpperCase())) return e.w.toUpperCase();
+  throw new Error(`Unknown name ${e.w} in range`);
+}
+// Replace every range by the cells in it, as separate arguments, keeping only the cells
+// keep(k) accepts. Like Excel, SUM(A1:A9) skips blank and text cells. Ranges are only
+// allowed as function arguments, so they only ever appear in a function's argument list.
+export function expandRanges(n, keep) {
+  switch (n.t) {
+    case 'neg': return { t: 'neg', x: expandRanges(n.x, keep) };
+    case 'bin': case 'cmp': return { ...n, l: expandRanges(n.l, keep), r: expandRanges(n.r, keep) };
+    case 'fn': return { ...n, args: n.args.flatMap(a => a.t === 'range' ? expandRange(a.a, a.b).filter(keep).map(r => ({ t: 'ref', r })) : [expandRanges(a, keep)]) };
     default: return n;
   }
 }

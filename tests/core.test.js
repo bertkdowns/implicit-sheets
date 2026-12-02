@@ -203,3 +203,40 @@ test('sheet files keep decision variables; version 1 files still load', () => {
   assert.deepEqual(fromFile(toFile({ sheet: cells })).sheet.A1, { name: 'D', value: 0.05, fixed: true, opt: { lo: 0.01, hi: 0.2 } });
   assert.deepEqual(fromFile('{"format":"implicit-sheet","version":1,"sheet":{"A1":{"value":2,"fixed":true}}}').sheet.A1, { value: 2, fixed: true });
 });
+
+test('cold start: unknowns are first guessed from their own formulas, in solve order', async () => {
+  const { initialGuess } = await import('../src/solve/driver.js');
+  loadDemo();
+  setModel(buildModel());
+  initialGuess(model);
+  close(sheet.A10.value, Math.PI * 0.05 ** 2 / 4);            // Ax from D, not 1
+  close(sheet.A11.value, 2 / (1000 * sheet.A10.value));       // v from Ax
+  close(sheet.A13.value, 0.02);                               // f refers to itself: keeps its value
+  sheet.A10.value = 5; initialGuess(model);
+  assert.equal(sheet.A10.value, 5);                           // existing values are left alone
+});
+
+test('SUM over a range: blanks and text skipped, names and lowercase ends, solves backwards', () => {
+  setSheet({
+    A1: { name: 'first', value: 1, fixed: true }, A2: { name: 'a note' }, A4: { value: 3, fixed: true },
+    A5: { name: 'last', value: 4, fixed: true },
+    B1: { formula: 'SUM(A1:A5)' }, B2: { formula: 'sum(a1:a5)' }, B3: { formula: 'SUM(first:last)' },
+    B4: { formula: 'AVERAGE($A$1:$A$5) + MAX(A1:A5)' }, C1: { formula: 'SUM(A1:B1)' },
+  });
+  let M = solve();
+  assert.ok(M.blockStatus.every(s => s.ok));
+  assert.deepEqual(['B1', 'B2', 'B3', 'B4', 'C1'].map(k => sheet[k].value), [8, 8, 8, 8 / 3 + 4, 9]);
+  assert.match(M.nodes.B1.disp && JSON.stringify(M.nodes.B1.disp), /"range"/);   // shown as written
+  // fix the total, free one term: the sum is solved backwards
+  fix('B1', 20); free('A4');
+  M = solve();
+  assert.ok(M.blockStatus.every(s => s.ok));
+  close(sheet.A4.value, 15);
+  // the .nl export sees the expanded terms
+  const e = M.eqs.findIndex(q => q.owner === 'B1' && q.kind === 'formula');
+  const nl = writeNL(M, [e], ['A4']);
+  assert.match(nl, /^C0\no1\nn20\no0\no0\nn1\nv0\nn4$/m);   // 20 − (1 + A4 + 4): blank A3 and text A2 left out
+  assert.throws(() => parseFormula('SUM(A1:)'), /Ranges need two cells/);
+  setSheet({ A1: { value: 1, fixed: true }, B1: { formula: 'A1:A2' } });
+  assert.match(buildModel().nodes.B1.msg, /only be a function argument/);
+});

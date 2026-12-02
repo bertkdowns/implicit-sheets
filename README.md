@@ -53,6 +53,12 @@ The first word of the name is the cell's handle. Formulas use names directly,
 followed by `(`. Otherwise it is a defined name, otherwise an uppercase address.
 `$T$1` always means the cell.
 
+Functions take ranges as in Excel: `SUM(A4:A8)`, `AVERAGE(B2:C5)`, `MAX(A1:A9)`. The ends of a
+range may be addresses (`a4:a8` works too) or the names of two cells, `SUM(first:last)`. Blank
+and text cells in a range are skipped, so a column with a heading or gaps sums cleanly. A sum
+is an equation like any other: fix the total and free one of its terms, and the sheet
+solves for that term.
+
 ### 2. Matching: which equation determines which variable?
 
 The sheet forms a bipartite graph: equations on one side, free variables on the
