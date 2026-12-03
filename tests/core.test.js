@@ -10,6 +10,7 @@ import { loadDemo } from '../src/demo.js';
 import { runSolve } from '../src/solve/driver.js';
 import { writeNL } from '../src/solve/nl.js';
 import { filledCell, fillDownEnd, fillTargets, shiftFormula } from '../src/core/fill.js';
+import { shiftSheet } from '../src/core/layout.js';
 
 const solve = () => { setModel(buildModel()); runSolve('newton'); return model; };
 const fix = (k, v) => { sheet[k].value = v; sheet[k].fixed = true; };
@@ -264,4 +265,26 @@ test('fill: relative references shift, $ pins, names stay, off the sheet is #REF
   sheet.C1 = { value: 2, fixed: true, opt: { lo: 0 } };
   assert.deepEqual(filledCell(sheet, 'C1', 'C2'), { value: 2, fixed: true, opt: { lo: 0 } });
   assert.equal(filledCell(sheet, 'D1', 'D2'), null);                 // filling from blank clears
+});
+
+test('insert / delete rows and columns: cells move, references follow, ranges grow and shrink', () => {
+  const names = new Map([['rho', 'B2']]);
+  const s0 = { A1: { value: 1, fixed: true }, A2: { value: 2, fixed: true }, A3: { value: 3, fixed: true },
+    A4: { formula: 'SUM(A1:A3)' }, B1: { formula: 'A3*2 + $A$2 + rho' }, B2: { name: 'rho', value: 1000, fixed: true }, C1: { formula: 'B2 + A2' } };
+  const f = r => Object.fromEntries(Object.entries(r.sheet).map(([k, c]) => [k, c.formula || c.value]));
+  // insert a row above row 2: everything from row 2 down moves, $-pinned references too, the sum grows
+  let r = shiftSheet(s0, { A4: 'A4', 'C1~1': 'C1.s1', B1: 'A3' }, 'row', 1, 1, names);
+  assert.deepEqual(f(r), { A1: 1, A3: 2, A4: 3, A5: 'SUM(A1:A4)', B1: 'A4*2 + $A$3 + rho', B3: 1000, C1: 'B3 + A3' });
+  assert.deepEqual(r.lastMatch, { A5: 'A5', 'C1~1': 'C1.s1', B1: 'A4' });
+  // delete row 2: references to it are #REF!, the sum shrinks
+  r = shiftSheet(s0, {}, 'row', 1, -1, names);
+  assert.deepEqual(f(r), { A1: 1, A2: 3, A3: 'SUM(A1:A2)', B1: 'A2*2 + #REF! + rho', C1: '#REF! + #REF!' });
+  assert.equal(f(shiftSheet(s0, {}, 'row', 0, -3, names)).A1, 'SUM(#REF!)');   // the whole range gone
+  // insert a column left of B; delete column A
+  assert.deepEqual(f(shiftSheet(s0, {}, 'col', 1, 1, names)), { A1: 1, A2: 2, A3: 3, A4: 'SUM(A1:A3)', C1: 'A3*2 + $A$2 + rho', C2: 1000, D1: 'C2 + A2' });
+  assert.equal(f(shiftSheet(s0, {}, 'col', 0, -1, names)).A1, '#REF!*2 + #REF! + rho');
+  // after an insert the sheet still solves the same way
+  setSheet(shiftSheet(s0, {}, 'row', 1, 1, names).sheet); solve();
+  assert.equal(sheet.A5.value, 6);
+  assert.equal(sheet.B1.value, 3 * 2 + 2 + 1000);
 });

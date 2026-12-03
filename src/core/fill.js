@@ -1,36 +1,14 @@
 // Filling, as when dragging a spreadsheet's fill handle: copy a cell to others, shifting
 // its formula's relative references. No DOM, so it can be tested in Node.
 
-import { tokenize } from './formula.js';
-import { ADDR_RE, colIdx, colName, splitKey } from './util.js';
+import { rewriteRefs } from './refs.js';
+import { colName, splitKey } from './util.js';
 
 // Shift every relative address in a formula by dc columns and dr rows. Names stay put (they
 // work like Excel's named cells); $ pins a column or a row. A reference pushed off the sheet
-// becomes #REF!, so the cell shows an error, as in Excel. Text that doesn't tokenize is left alone.
-export function shiftFormula(src, dc, dr, names = new Map()) {
-  let toks;
-  try { toks = tokenize(src); } catch (e) { return src; }
-  const isOp = (t, v) => t && t.t === 'op' && t.v === v;
-  let out = '', at = 0;
-  toks.forEach((t, j) => {
-    let addr = null;      // [colPinned, col, rowPinned, row]
-    if (t.t === 'ref') {
-      const m = /^(\$?)([A-Za-z]{1,2})(\$?)(\d+)$/.exec(t.s);
-      addr = [!!m[1], m[2], !!m[3], m[4]];
-    } else if (t.t === 'id' && !isOp(toks[j + 1], '(') && !names.has(t.v)) {
-      // a bare word is an address when it isn't a name; in a range either case is an address
-      const inRange = isOp(toks[j - 1], ':') || isOp(toks[j + 1], ':');
-      const w = inRange ? t.v.toUpperCase() : t.v;
-      if (ADDR_RE.test(w)) { const m = /^([A-Z]+)(\d+)$/.exec(w); addr = [false, m[1], false, m[2]]; }
-    }
-    if (!addr) return;
-    const [cp, col, rp, row] = addr;
-    const c = colIdx(col.toUpperCase()) + (cp ? 0 : dc), r = +row - 1 + (rp ? 0 : dr);
-    const rep = c < 0 || r < 0 ? '#REF!' : (cp ? '$' : '') + colName(c) + (rp ? '$' : '') + (r + 1);
-    out += src.slice(at, t.i) + rep; at = t.i + t.s.length;
-  });
-  return out + src.slice(at);
-}
+// becomes #REF!, so the cell shows an error, as in Excel.
+export const shiftFormula = (src, dc, dr, names = new Map()) =>
+  rewriteRefs(src, names, (c, r, a) => [c + (a.pc ? 0 : dc), r + (a.pr ? 0 : dr)]);
 
 // The cell that filling from `from` would put at `to`, or null for an empty cell.
 // A formula is copied shifted, as a free cell; a number keeps its fixed / optimised spec;

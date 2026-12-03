@@ -38,6 +38,110 @@ default set of fixed variables, and fixing a different variable means stating wh
 one it *replaces*. The sheet keeps the model square, and you see each replacement
 directly in the grid.
 
+## Using the sheet
+
+### Cells
+
+Each cell has three editable fields, shown as columns: **name**, **value** and **formula**.
+
+| You type | The cell becomes |
+|---|---|
+| a number in *value* | a **fixed** input (blue value, corner mark) |
+| text in *value* of an empty cell, or a name with nothing else | a **text cell**. All-caps text is shown as a section heading; text in A1 is the sheet's title |
+| a formula | a **formula cell**: one equation, `cell = formula` |
+| a formula and a number in *value* | a formula cell whose value is a **spec**: fixed, so its formula must determine some other cell |
+| `a == b` in *formula* | a **constraint**: an equation with no cell of its own. Its value column shows whether it holds |
+| `a <= b` or `a >= b` | an **inequality**: checked, and used by the optimiser |
+| `MINIMIZE(expr)` / `MAXIMIZE(expr)` | the **objective** (see [Optimisation](#8-optimisation)) |
+| `opt` or `opt 0.01..0.2` in *formula* of a number cell | a **decision variable** (orange): the optimiser chooses its value |
+
+The first word of a name is the cell's **handle**, used in formulas; the rest is a description
+(`D diameter, m`). Handles are case-sensitive and must be unique. A handle that looks like an
+address (`T1`) wins over that address; `$T$1` always means the cell. Values typed into free cells
+are kept as the starting point for the next solve.
+
+### Formulas
+
+- Operators `+ - * / ^`, unary minus, and brackets.
+- References: names (`rho`), addresses (`B7`), pinned addresses (`$B$7`, `$B7`, `B$7`), and
+  ranges (`A4:A8`, `B2:C5`, `$A$1:$A$9`). The ends of a range may also be lowercase (`a4:a8`)
+  or names (`SUM(first:last)`).
+- Functions: `SQRT EXP LN LOG10 LOG(x[, base]) SIN COS TAN ASIN ACOS ATAN PI() POWER(a, b)`,
+  `SUM AVERAGE`, and the non-smooth `MIN MAX ABS IF(a > b, then, else)` (see
+  [§6](#6-non-smooth-functions-become-complementarity)). Any function's arguments may be ranges.
+  As in Excel, blank and text cells in a range are skipped, so a column with a heading or gaps
+  sums cleanly.
+- Every formula is an equation, so it works backwards too: fix a `SUM` total and free one of
+  its terms, and the sheet solves for that term.
+
+### Keys and mouse
+
+| | |
+|---|---|
+| arrows, `Tab`, `Shift+Tab` | move between fields and cells |
+| type, `Enter` or `F2`, double-click | edit the selected field; `Enter` commits and moves down, `Esc` cancels |
+| click a cell while typing a formula | inserts that cell's name (or address) |
+| `F4` | fix ⇄ free; with an objective on the sheet, fixed → free → optimised → fixed |
+| `Delete`, `Backspace` | clear the field. Clearing a fixed formula cell's value frees it again |
+| `Ctrl/Cmd+Z`, **Undo** | undo, up to 200 steps |
+| drag the square at the selected cell's corner | **fill**, as in Excel (below) |
+| double-click that square | fill down as far as the column beside it has cells |
+| right-click a row number, column letter or cell | insert or delete rows and columns (below) |
+
+### Filling
+
+Dragging the fill handle copies the selected cell down, up or across. Relative addresses shift
+with the copy (`A2^2` becomes `A3^2` one row down, and `SUM(A1:A3)` becomes `SUM(A2:A4)`), `$`
+pins a column or a row, and names stay put, like Excel's named cells. A reference pushed off the
+sheet becomes `#REF!`. Formulas are copied as free cells, numbers keep their fixed or optimised
+spec, and text is copied as text. Names are not copied, since each must be unique. Filling from
+an empty cell clears the cells it covers. One undo reverts the whole fill.
+
+A formula written with names copies as the same equation, which usually over-specifies the
+sheet. Use addresses in formulas you mean to fill.
+
+### Rows and columns
+
+Right-click a row number, a column letter or a cell for **Insert row above / below**, **Insert
+column left / right** and **Delete row / column**. Cells after the change move, and every formula
+follows them, as in Excel:
+
+- inserting inside a range grows it (`SUM(B2:B4)` becomes `SUM(B2:B5)`), and `$`-pinned references move too;
+- references to a deleted cell become `#REF!`, and the cell shows the error;
+- a range that loses an end shrinks to what is left; a range deleted entirely becomes `#REF!`.
+
+The grid always keeps an empty row and column past the last used cell, so it grows as you type.
+**+ 10 rows** (below the grid) and **+** (right of the column letters) add more room.
+
+### Views
+
+- **Columns:** *Name*, *Value*, *Formula*, *Residual* (how far each equation is from holding) and
+  *Diagnostics* (the cell's block, what its equation determines, errors, and optimisation
+  sensitivities) can each be shown or hidden. With only *Value* showing it looks like an ordinary
+  spreadsheet.
+- **Structure** colours each cell by the block that solves it (see [§4](#4-block-triangularisation-solve-in-pieces)).
+- Selecting a cell highlights the cells its equation uses, and the cell its formula now determines.
+- The **inspector**, under the formula bar, explains the selected cell: what determines it, its
+  equation with names, its block and how it was solved, the hidden variables of MIN/MAX/ABS/IF, and
+  buttons to fix, free or optimise it and to set bounds.
+- The **side panel** shows the model summary (variables, fixed, equations, degrees of freedom),
+  over/under-specified warnings with the cells that would fix them, the solve order, the solver
+  and the last `.nl` file and POUNCE result, the optimisation results, the incidence matrix, a
+  legend and the keys.
+
+### Solving
+
+- **Solver:** *Auto* (Newton per block, POUNCE for complementarity and for blocks Newton can't
+  solve), *Newton only*, or *POUNCE, whole sheet*. See [§5](#5-solving) to [§7](#7-pounce-for-the-hard-parts).
+- **auto-solve** re-solves after every edit; untick it and press **Solve** when you want.
+- The **POUNCE** pill shows whether the solver is loaded; click it to retry a failed load.
+
+### Files
+
+The sheet is saved in the browser's localStorage as you work. **Export** downloads it as a
+`.json` file, **Import** opens one, **New** starts an empty sheet (Undo brings the previous one
+back), and **Reset demo** loads the demo sheet.
+
 ## How it works
 
 ### 1. Each cell is a small record
@@ -53,17 +157,7 @@ The first word of the name is the cell's handle. Formulas use names directly,
 followed by `(`. Otherwise it is a defined name, otherwise an uppercase address.
 `$T$1` always means the cell.
 
-Functions take ranges as in Excel: `SUM(A4:A8)`, `AVERAGE(B2:C5)`, `MAX(A1:A9)`. The ends of a
-range may be addresses (`a4:a8` works too) or the names of two cells, `SUM(first:last)`. Blank
-and text cells in a range are skipped, so a column with a heading or gaps sums cleanly. A sum
-is an equation like any other: fix the total and free one of its terms, and the sheet
-solves for that term.
-
-Drag the small square at the corner of the selected cell to fill, as in Excel. Addresses
-shift with the copy (`A4*2` becomes `A5*2` one row down), `$` pins a column or row, and names
-stay put, like Excel's named cells. Double-clicking the square fills down as far as the column
-beside it goes. Numbers are copied with their fixed or optimised spec; names aren't copied,
-since each one must be unique.
+The [reference](#using-the-sheet) below lists everything a formula can contain.
 
 ### 2. Matching: which equation determines which variable?
 
@@ -223,10 +317,6 @@ server:
 python3 -m http.server 8000     # or: npm run serve
 ```
 
-Your sheet is kept in the browser's localStorage. **Export** downloads it as a
-`.json` file, **Import** opens one, and **New** starts an empty sheet (Undo brings
-the previous one back).
-
 then open http://localhost:8000. The core has tests that run under Node (20+), with no packages
 to install:
 
@@ -255,7 +345,9 @@ src/
     structure.js        equations and unknowns, matching, Dulmage–Mendelsohn, blocks
     state.js            the mutable state, with setters
     file.js             the .json sheet file format (export / import)
-    fill.js             the fill handle: shifting relative references
+    refs.js             rewriting the references in a formula's text
+    fill.js             the fill handle
+    layout.js           inserting and deleting rows and columns
   solve/
     numerics.js         evaluating equations, damped Newton, Fischer–Burmeister
     nl.js               AMPL .nl export
@@ -272,8 +364,9 @@ src/
     edits.js            editing cells, fixing and freeing
     persist.js          localStorage and undo
     files.js            New, Export and Import buttons
+    menu.js             right-click menu: insert and delete rows and columns
     app.js              render / refresh / select
-tests/core.test.js      parser, structure, lowering, Newton, .nl export
+tests/core.test.js      parser, structure, lowering, Newton, .nl export, optimisation, fill, insert/delete
 ```
 
 State lives in `core/state.js` as exported `let` bindings. Other modules read them

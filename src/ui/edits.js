@@ -1,11 +1,12 @@
 // Editing cells.
 
 import { filledCell } from '../core/fill.js';
-import { model, sheet } from '../core/state.js';
+import { shiftSheet } from '../core/layout.js';
+import { lastMatch, model, setAuxVals, setLastMatch, setSheet, sheet, view } from '../core/state.js';
 import { isVarKind, kindOf } from '../core/structure.js';
-import { NUM_RE, finite, optText, parseOpt } from '../core/util.js';
+import { NUM_RE, colName, finite, optText, parseOpt } from '../core/util.js';
 import { refresh } from './app.js';
-import { EDITABLE, labelField } from './config.js';
+import { EDITABLE, GROUPS, MIN_COLS, MIN_ROWS, ROWS, labelField } from './config.js';
 import { toast } from './dom.js';
 import { views } from './grid.js';
 import { pushUndo } from './persist.js';
@@ -76,5 +77,20 @@ export function fillCells(from, targets) {
   if (next.every(([t, c]) => JSON.stringify(c || undefined) === JSON.stringify(sheet[t]))) return;
   pushUndo();
   for (const [t, c] of next) { if (c) sheet[t] = c; else delete sheet[t]; }
+  refresh();
+}
+// insert (n > 0) or delete (n < 0) rows or columns at 0-based index `at`; formulas follow the cells
+export function shiftCells(axis, at, n) {
+  pushUndo();
+  const r = shiftSheet(sheet, lastMatch, axis, at, n, model.names);
+  setSheet(r.sheet); setLastMatch(r.lastMatch); setAuxVals({});
+  // the grid keeps its size: an insert adds to it, a delete takes from it
+  if (axis === 'row') view.rows = Math.max(MIN_ROWS, ROWS + n); else view.cols = Math.max(MIN_COLS, GROUPS + n);
+  refresh();
+  const what = axis === 'row' ? `row ${at + 1}` : `column ${colName(at)}`;
+  toast(n > 0 ? `Inserted ${axis === 'row' ? 'a row' : 'a column'} at ${what}` : `Deleted ${what} (Ctrl+Z to undo)`);
+}
+export function growGrid(axis, n) {
+  if (axis === 'row') view.rows = ROWS + n; else view.cols = GROUPS + n;
   refresh();
 }

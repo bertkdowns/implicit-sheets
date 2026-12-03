@@ -155,3 +155,11 @@ details pre{font:11px ui-monospace,monospace;background:var(--panel);border:1px 
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:6px 12px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.on{opacity:.92}
 @media (max-width:800px){main{flex-direction:column} aside{width:auto;border-left:0;border-top:1px solid var(--line)}}
+.ctx{position:fixed;z-index:50;min-width:200px;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:4px;display:flex;flex-direction:column}
+.ctx button{border:0;background:none;text-align:left;padding:6px 10px;border-radius:4px;font:13px system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);cursor:pointer}
+.ctx button:hover,.ctx button:focus{background:var(--head);outline:none}
+.ctx button.danger{color:var(--over)}
+.ctx hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+#grid th.addcol{background:var(--head);vertical-align:middle}
+#grid tr.addrow td{border:0;padding:4px 0}
+#grid .mini{font-size:12px;padding:2px 8px;border-radius:4px;cursor:pointer}

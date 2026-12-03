@@ -77,7 +77,9 @@ export function renderSide() {
     <p>Arrows move between name / value / formula. Type to edit, <code>Enter</code> commits. While typing a formula, click a cell to insert its name.</p>
     <p>Formulas use names directly (<code>f*(L/D)*rho*v^2/2</code>). Names are case-sensitive. A name that looks like an address (<code>T1</code>) wins; write <code>$T$1</code> for the cell.</p>
     <p><code>F4</code> fix/unfix. <code>Del</code> clears the field. Clearing a fixed formula cell's value un-fixes it. <code>Ctrl/Cmd+Z</code> undo.</p>
-    <p>Non-smooth: <code>MIN</code>, <code>MAX</code>, <code>ABS</code>, <code>IF(a &gt; b, then, else)</code>.</p>
+    <p>Non-smooth: <code>MIN</code>, <code>MAX</code>, <code>ABS</code>, <code>IF(a &gt; b, then, else)</code>. Ranges as in Excel: <code>SUM(A4:A8)</code>; blank and text cells are skipped.</p>
+    <p>Drag the square at the selected cell's corner to fill; addresses shift, <code>$</code> pins, names stay. Double-click it to fill down beside the next column.</p>
+    <p>Right-click a row number, column letter or cell to insert or delete rows and columns; formulas follow the cells.</p>
     <p>Optimisation: one cell with <code>MINIMIZE(expr)</code> or <code>MAXIMIZE(expr)</code>; inequality cells <code>a &lt;= b</code>; decision variables by typing <code>opt</code> or <code>opt 0.01..0.2</code> in a value cell's formula column (or <code>F4</code>: fixed → free → optimised).</p>
   </div>`;
   $('side').innerHTML = h;

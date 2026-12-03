@@ -4,8 +4,12 @@
 
 import { view } from '../core/state.js';
 
-export const ROWS = 30;
-export const GROUPS = 4;
+// The grid's size: at least the saved minimum (view.rows / view.cols, raised by "+ rows",
+// "+ column" and inserts), and always one empty row and column past the last used cell.
+export const MIN_ROWS = 30, MIN_COLS = 4;
+export let ROWS = MIN_ROWS;
+export let GROUPS = MIN_COLS;
+export const setGridSize = (r, g) => { ROWS = r; GROUPS = g; };
 export const ALL_FIELDS = ['name', 'value', 'formula', 'resid', 'diag'];
 export const EDITABLE = new Set(['name', 'value', 'formula']);
 export const FW = { name: 140, value: 110, formula: 250, resid: 92, diag: 190 };

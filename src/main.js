@@ -14,6 +14,7 @@ import { commitField, fieldText, fillCells, togglePin } from './ui/edits.js';
 import { refText } from './ui/format.js';
 import { buildGrid } from './ui/grid.js';
 import { wireFiles } from './ui/files.js';
+import { wireMenu } from './ui/menu.js';
 import { load, pushUndo, save, undo } from './ui/persist.js';
 
 // ============================================================ interaction
@@ -92,6 +93,7 @@ $('solveBtn').onclick = () => { setModel(buildModel()); runSolve($('mode').value
 $('undoBtn').onclick = undo;
 $('resetBtn').onclick = () => { pushUndo(); loadDemo(); refresh(); };
 wireFiles();
+wireMenu();
 $('auto').onchange = refresh;
 $('mode').onchange = refresh;
 $('pstat').onclick = () => { if (pounce.state === 'idle' || pounce.state === 'failed') { pounce.state = 'idle'; loadPounce(); } };

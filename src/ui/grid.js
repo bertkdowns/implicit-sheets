@@ -6,17 +6,27 @@ import { isVarKind, overCandidates, underCandidates } from '../core/structure.js
 import { auxOwner, colName, dollar, esc, finite, fmt, handleOf, isAux, mk, splitKey } from '../core/util.js';
 
 import { render } from './app.js';
-import { FIELD_LABEL, FW, GROUPS, ROWS, labelField, shown } from './config.js';
+import { FIELD_LABEL, FW, GROUPS, MIN_COLS, MIN_ROWS, ROWS, labelField, setGridSize, shown } from './config.js';
 import { $, grid, toast } from './dom.js';
 import { blockColor, disp, eqText } from './format.js';
 import { save } from './persist.js';
 
+// rows and columns needed: the saved minimum, plus one spare past the last used cell
+export function gridSize() {
+  let r = Math.max(MIN_ROWS, view.rows || 0), g = Math.max(MIN_COLS, view.cols || 0);
+  for (const k of Object.keys(sheet)) { const [c, rr] = splitKey(k); r = Math.max(r, rr + 2); g = Math.max(g, c + 2); }
+  return [r, g];
+}
+let builtFor = '';
 export function buildGrid() {
+  const [nr, ng] = gridSize(); setGridSize(nr, ng);
   const F = shown();
+  builtFor = [nr, ng, F].join();
   let h = '<colgroup><col style="width:40px">';
   for (let g = 0; g < GROUPS; g++) F.forEach(f => h += `<col style="width:${FW[f]}px">`);
-  h += '</colgroup><thead><tr><th class="corner" rowspan="2"></th>';
+  h += '<col style="width:34px"></colgroup><thead><tr><th class="corner" rowspan="2"></th>';
   for (let g = 0; g < GROUPS; g++) h += `<th colspan="${F.length}" data-col="${g}">${colName(g)}</th>`;
+  h += `<th class="addcol" rowspan="2"><button class="mini" data-add="col" title="Add a column at the right">+</button></th>`;
   h += '</tr><tr>';
   for (let g = 0; g < GROUPS; g++) F.forEach(f => h += `<th data-col="${g}">${FIELD_LABEL[f]}</th>`);
   h += '</tr></thead><tbody>';
@@ -25,8 +35,9 @@ export function buildGrid() {
     for (let g = 0; g < GROUPS; g++) F.forEach(f => h += `<td id="${f[0]}-${mk(g, r)}" data-k="${mk(g, r)}" data-f="${f}"></td>`);
     h += '</tr>';
   }
+  h += `<tr class="addrow"><th class="rh"></th><td colspan="${GROUPS * F.length}"><button class="mini" data-add="rows" title="Add 10 rows at the bottom">+ 10 rows</button></td></tr>`;
   grid.innerHTML = h + '</tbody>';
-  grid.style.width = (40 + GROUPS * F.reduce((s, f) => s + FW[f], 0)) + 'px';
+  grid.style.width = (40 + GROUPS * F.reduce((s, f) => s + FW[f], 0) + 34) + 'px';
 }
 export function renderViewToggles() {
   const items = [['name', 'Name'], ['value', 'Value'], ['formula', 'Formula'], ['resid', 'Residual'], ['diag', 'Diagnostics']];
@@ -237,6 +248,8 @@ export function relatedCells() {
 }
 
 export function renderGrid() {
+  const [nr, ng] = gridSize();
+  if ([nr, ng, shown()].join() !== builtFor) buildGrid();
   const rel = relatedCells();
   const over = new Set(model.unmatchedEqs.length ? overCandidates(model) : []);
   const under = new Set(model.unmatchedVars.length ? underCandidates(model) : []);
