@@ -61,6 +61,8 @@ table#grid{border-collapse:collapse;table-layout:fixed;user-select:none}
 #grid th.corner{left:0;z-index:3}
 #grid th.hl{background:color-mix(in srgb,var(--sel) 18%,var(--head));color:var(--ink)}
 #grid td{border:1px solid var(--grid);height:24px;padding:0 6px;position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;cursor:cell}
+#grid td .fillh{position:absolute;right:0;bottom:0;width:7px;height:7px;background:var(--sel);border:1px solid var(--bg,#fff);cursor:crosshair;z-index:2}
+#grid td.fillr{outline:1.5px dashed var(--sel);outline-offset:-2px}
 #grid td.gstart{border-left:2px solid var(--line)}
 #grid td.fname .desc{color:var(--muted);font-size:12px}
 #grid td.fname.shadow b{text-decoration:underline wavy var(--under);text-underline-offset:3px}

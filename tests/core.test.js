@@ -9,6 +9,7 @@ import { sheet, setSheet, setModel, model } from '../src/core/state.js';
 import { loadDemo } from '../src/demo.js';
 import { runSolve } from '../src/solve/driver.js';
 import { writeNL } from '../src/solve/nl.js';
+import { filledCell, fillDownEnd, fillTargets, shiftFormula } from '../src/core/fill.js';
 
 const solve = () => { setModel(buildModel()); runSolve('newton'); return model; };
 const fix = (k, v) => { sheet[k].value = v; sheet[k].fixed = true; };
@@ -239,4 +240,28 @@ test('SUM over a range: blanks and text skipped, names and lowercase ends, solve
   assert.throws(() => parseFormula('SUM(A1:)'), /Ranges need two cells/);
   setSheet({ A1: { value: 1, fixed: true }, B1: { formula: 'A1:A2' } });
   assert.match(buildModel().nodes.B1.msg, /only be a function argument/);
+});
+
+test('fill: relative references shift, $ pins, names stay, off the sheet is #REF!', () => {
+  const names = new Map([['rho', 'A5'], ['T1', 'B9']]);
+  assert.equal(shiftFormula('A4*2 + rho', 0, 1, names), 'A5*2 + rho');
+  assert.equal(shiftFormula('$A$4+A$4+$A4', 1, 2), '$A$4+B$4+$A6');
+  assert.equal(shiftFormula('SUM(A1:A3) + sum(b1:b2)', 0, 1), 'SUM(A2:A4) + sum(B2:B3)');
+  assert.equal(shiftFormula('T1 + $T$1 + LOG10(B2)', 0, 1, names), 'T1 + $T$1 + LOG10(B3)');
+  assert.equal(shiftFormula('A1 <= 3', 0, -1), '#REF! <= 3');
+  assert.deepEqual(fillTargets('B2', 'B5'), ['B3', 'B4', 'B5']);
+  assert.deepEqual(fillTargets('B5', 'C2'), ['B2', 'B3', 'B4']);     // the axis that moved further
+  assert.deepEqual(fillTargets('B2', 'D3'), ['C2', 'D2']);
+  // a column of x values with y = x^2 filled down beside it, then solved
+  setSheet({ A1: { value: 1, fixed: true }, A2: { value: 2, fixed: true }, A3: { value: 3, fixed: true },
+             B1: { name: 'y first', formula: 'A1^2' } });
+  assert.equal(fillDownEnd(sheet, 'B1', 30), 'B3');
+  for (const t of fillTargets('B1', 'B3')) sheet[t] = filledCell(sheet, 'B1', t, new Map([['y', 'B1']]));
+  assert.equal(sheet.B3.formula, 'A3^2');
+  assert.equal(sheet.B3.name, undefined);                            // names aren't copied
+  solve();
+  assert.deepEqual(['B1', 'B2', 'B3'].map(k => sheet[k].value), [1, 4, 9]);
+  sheet.C1 = { value: 2, fixed: true, opt: { lo: 0 } };
+  assert.deepEqual(filledCell(sheet, 'C1', 'C2'), { value: 2, fixed: true, opt: { lo: 0 } });
+  assert.equal(filledCell(sheet, 'D1', 'D2'), null);                 // filling from blank clears
 });

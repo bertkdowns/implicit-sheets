@@ -59,6 +59,12 @@ and text cells in a range are skipped, so a column with a heading or gaps sums c
 is an equation like any other: fix the total and free one of its terms, and the sheet
 solves for that term.
 
+Drag the small square at the corner of the selected cell to fill, as in Excel. Addresses
+shift with the copy (`A4*2` becomes `A5*2` one row down), `$` pins a column or row, and names
+stay put, like Excel's named cells. Double-clicking the square fills down as far as the column
+beside it goes. Numbers are copied with their fixed or optimised spec; names aren't copied,
+since each one must be unique.
+
 ### 2. Matching: which equation determines which variable?
 
 The sheet forms a bipartite graph: equations on one side, free variables on the
@@ -249,6 +255,7 @@ src/
     structure.js        equations and unknowns, matching, Dulmage–Mendelsohn, blocks
     state.js            the mutable state, with setters
     file.js             the .json sheet file format (export / import)
+    fill.js             the fill handle: shifting relative references
   solve/
     numerics.js         evaluating equations, damped Newton, Fischer–Burmeister
     nl.js               AMPL .nl export

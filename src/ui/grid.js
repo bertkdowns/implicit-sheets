@@ -272,6 +272,8 @@ export function renderGrid() {
         if (under.has(k)) v.cls.push('cand-under');
       }
       td.className = v.cls.join(' ');
+      // the fill handle: drag it to copy this cell down or across, as in Excel
+      if (k === sel.k && f === sel.f && sheet[k]) v.html += '<span class="fillh" title="Drag to fill (relative references shift). Double-click: fill down beside the next column."></span>';
       td.innerHTML = v.html;
       td.title = v.title;
       td.style.cssText = v.style;

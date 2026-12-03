@@ -1,7 +1,8 @@
 // Entry point: event wiring and start-up.
 
-import { sel, setModel } from './core/state.js';
+import { sel, setModel, sheet } from './core/state.js';
 import { buildModel } from './core/structure.js';
+import { fillDownEnd, fillTargets } from './core/fill.js';
 import { mk, splitKey } from './core/util.js';
 import { loadDemo } from './demo.js';
 import { runSolve } from './solve/driver.js';
@@ -9,7 +10,7 @@ import { loadPounce, pounce, pounceHooks } from './solve/pounce.js';
 import { refresh, render, select } from './ui/app.js';
 import { EDITABLE, FIELD_LABEL, GROUPS, ROWS, shown } from './ui/config.js';
 import { $, fx, grid, toast } from './ui/dom.js';
-import { commitField, fieldText, togglePin } from './ui/edits.js';
+import { commitField, fieldText, fillCells, togglePin } from './ui/edits.js';
 import { refText } from './ui/format.js';
 import { buildGrid } from './ui/grid.js';
 import { wireFiles } from './ui/files.js';
@@ -17,7 +18,21 @@ import { load, pushUndo, save, undo } from './ui/persist.js';
 
 // ============================================================ interaction
 let editing = false;
+// fill handle drag: the cells it would fill get a dashed outline until the mouse is released
+let fill = null;
+const showFill = ks => grid.querySelectorAll('td[data-k]').forEach(td => td.classList.toggle('fillr', ks.has(td.dataset.k)));
+document.addEventListener('mousemove', ev => {
+  if (!fill) return;
+  const td = ev.target.closest && ev.target.closest('td[data-k]'); if (!td) return;
+  fill.targets = fillTargets(fill.from, td.dataset.k); showFill(new Set(fill.targets));
+});
+document.addEventListener('mouseup', () => {
+  if (!fill) return;
+  const { from, targets } = fill; fill = null; showFill(new Set());
+  if (targets.length) fillCells(from, targets);
+});
 grid.addEventListener('mousedown', ev => {
+  if (ev.target.classList.contains('fillh')) { ev.preventDefault(); ev.stopPropagation(); fill = { from: sel.k, targets: [] }; return; }
   const td = ev.target.closest('td[data-k]'); if (!td) return;
   if (document.activeElement === fx && sel.f === 'formula') {
     ev.preventDefault();   // insert a reference instead of moving the selection
@@ -30,7 +45,14 @@ grid.addEventListener('mousedown', ev => {
   if (document.activeElement === fx) { editing = false; commitField(sel.k, sel.f, fx.value); fx.blur(); }
   select(td.dataset.k, td.dataset.f);
 });
-grid.addEventListener('dblclick', ev => { if (ev.target.closest('td[data-k]')) startEdit(); });
+grid.addEventListener('dblclick', ev => {
+  if (ev.target.classList.contains('fillh')) {
+    const end = fillDownEnd(sheet, sel.k, ROWS);
+    if (end) fillCells(sel.k, fillTargets(sel.k, end)); else toast('Double-click fills down beside a filled column; drag to fill elsewhere');
+    return;
+  }
+  if (ev.target.closest('td[data-k]')) startEdit();
+});
 function startEdit(ch) {
   if (!EDITABLE.has(sel.f)) { toast(`The ${FIELD_LABEL[sel.f]} column is computed`); return; }
   editing = true; fx.focus();

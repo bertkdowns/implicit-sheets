@@ -19,13 +19,13 @@ export function tokenize(s) {
     if (/\s/.test(ch)) { i++; continue; }
     const rest = s.slice(i); let m;
     // a $ makes an address explicit ($T$1, $T1, T$1)
-    if ((m = /^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(rest))) { toks.push({ t: 'num', v: parseFloat(m[0]) }); i += m[0].length; continue; }
-    if ((m = /^(?:\$([A-Za-z]{1,2})\$?(\d+)|([A-Za-z]{1,2})\$(\d+))(?![A-Za-z0-9_(])/.exec(rest))) { toks.push({ t: 'ref', v: (m[1] || m[3]).toUpperCase() + (m[2] || m[4]) }); i += m[0].length; continue; }
+    if ((m = /^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(rest))) { toks.push({ t: 'num', v: parseFloat(m[0]), i, s: m[0] }); i += m[0].length; continue; }
+    if ((m = /^(?:\$([A-Za-z]{1,2})\$?(\d+)|([A-Za-z]{1,2})\$(\d+))(?![A-Za-z0-9_(])/.exec(rest))) { toks.push({ t: 'ref', v: (m[1] || m[3]).toUpperCase() + (m[2] || m[4]), i, s: m[0] }); i += m[0].length; continue; }
     // a bare word: a function if followed by "(", otherwise a name, otherwise an address
-    if ((m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(rest))) { toks.push({ t: 'id', v: m[0] }); i += m[0].length; continue; }
+    if ((m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(rest))) { toks.push({ t: 'id', v: m[0], i, s: m[0] }); i += m[0].length; continue; }
     const two = rest.slice(0, 2);
-    if (two === '==' || two === '<=' || two === '>=') { toks.push({ t: 'op', v: two }); i += 2; continue; }
-    if ('+-*/^(),:<>'.includes(ch)) { toks.push({ t: 'op', v: ch }); i++; continue; }
+    if (two === '==' || two === '<=' || two === '>=') { toks.push({ t: 'op', v: two, i, s: two }); i += 2; continue; }
+    if ('+-*/^(),:<>'.includes(ch)) { toks.push({ t: 'op', v: ch, i, s: ch }); i++; continue; }
     throw new Error(`Unexpected '${ch}'`);
   }
   return toks;

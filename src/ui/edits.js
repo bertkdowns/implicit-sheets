@@ -1,5 +1,6 @@
 // Editing cells.
 
+import { filledCell } from '../core/fill.js';
 import { model, sheet } from '../core/state.js';
 import { isVarKind, kindOf } from '../core/structure.js';
 import { NUM_RE, finite, optText, parseOpt } from '../core/util.js';
@@ -68,4 +69,12 @@ export function fieldText(k, f) {
   if (f === 'value') return finite(c.value) ? String(c.value) : (!c.formula && labelField() === 'value' ? c.name || '' : '');
   if (f === 'formula') return c.formula || (c.opt ? optText(c.opt) : '') || (!finite(c.value) && labelField() === 'formula' ? c.name || '' : '');
   const d = document.createElement('div'); d.innerHTML = views(k)[f].html; return d.textContent;   // computed columns
+}
+// fill handle: copy `from` into each target, shifting relative references; one undo step
+export function fillCells(from, targets) {
+  const next = targets.map(t => [t, filledCell(sheet, from, t, model.names)]);
+  if (next.every(([t, c]) => JSON.stringify(c || undefined) === JSON.stringify(sheet[t]))) return;
+  pushUndo();
+  for (const [t, c] of next) { if (c) sheet[t] = c; else delete sheet[t]; }
+  refresh();
 }
